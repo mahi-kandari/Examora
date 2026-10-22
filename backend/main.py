@@ -258,6 +258,12 @@ async def upload_exam(
     file: UploadFile = File(...),
     background_tasks: BackgroundTasks = None,
 ):
+    if exams_collection is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Firestore is not configured. Set FIREBASE_CREDENTIALS and restart the backend.",
+        )
+
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S_%f")
     original_name = Path(file.filename or "upload").name
     stored_filename = f"{timestamp}_{original_name}"
@@ -298,6 +304,12 @@ async def upload_exam(
 
 @app.put("/confirm/{exam_id}")
 def confirm_exam(exam_id: str, payload: ConfirmationUpdate, request: Request):
+    if exams_collection is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Firestore is not configured. Set FIREBASE_CREDENTIALS and restart the backend.",
+        )
+
     doc_ref = exams_collection.document(exam_id)
     snapshot = doc_ref.get()
     if not snapshot.exists:
@@ -423,6 +435,12 @@ def confirm_exam(exam_id: str, payload: ConfirmationUpdate, request: Request):
 
 @app.get("/exam/{exam_id}")
 def get_exam(exam_id: str):
+    if exams_collection is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Firestore is not configured. Set FIREBASE_CREDENTIALS and restart the backend.",
+        )
+
     doc_ref = exams_collection.document(exam_id)
     snapshot = doc_ref.get()
     if not snapshot.exists:

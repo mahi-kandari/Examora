@@ -2,13 +2,11 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
 	auth,
-	googleProvider,
 	loginWithEmail,
 	loginWithGoogle,
 	signupWithEmail,
 } from '../services/firebase';
 import {
-	GoogleAuthProvider,
 	updateProfile,
 	onAuthStateChanged,
 	signOut,

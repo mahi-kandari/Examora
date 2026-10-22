@@ -53,6 +53,7 @@ CHRONOS_CACHE_PATH=/tmp/examora-eta_cache.json
 For the **Frontend**, configure your Firebase project variables in `frontend/src/services/firebase.ts` (or `frontend/.env`):
 
 ```env
+VITE_API_BASE_URL=http://localhost:8000
 VITE_FIREBASE_API_KEY=your_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=your_project_id
@@ -99,17 +100,17 @@ uvicorn backend.main:app --reload --port 8000
 ### **2. Frontend Setup**
 
 ```bash
-# Navigate to frontend directory
-cd frontend
+# Install frontend dependencies from the repository root
+npm --prefix frontend install
 
-# Install dependencies
-npm install
-
-# Start Vite dev server
+# Start Vite dev server from the repository root
 npm run dev
 ```
 
 The application will run locally at `http://localhost:5173`.
+
+You can also run frontend commands directly from `frontend/` with
+`npm run dev`, `npm run build`, or `npm run lint`.
 
 ---
 
