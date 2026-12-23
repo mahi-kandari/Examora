@@ -40,6 +40,9 @@ html.dark {
   --font-body: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif;
+  --font-examora: var(--examora-font-family);
+  --breakpoint-compact: 47.5rem;
+  --breakpoint-wide: 64rem;
   --color-bg: var(--bg-color);
   --color-surface: var(--surface-color);
   --color-glass: var(--glass-color);
