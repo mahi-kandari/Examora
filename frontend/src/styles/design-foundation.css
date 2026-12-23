@@ -397,6 +397,14 @@
   white-space: nowrap;
 }
 
+.examora-exam-card__detail {
+  display: block;
+  margin: 3px 0 0;
+  color: var(--examora-ink-muted);
+  font-size: var(--examora-font-small);
+  line-height: 1.4;
+}
+
 .examora-exam-card__delete {
   display: grid;
   width: 42px;
@@ -496,6 +504,16 @@
   border-radius: inherit;
   background: var(--examora-amber);
   transition: width .5s ease;
+}
+
+.examora-progress--indeterminate .examora-progress__value {
+  width: 35%;
+  animation: examora-progress-slide 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes examora-progress-slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(185%); }
 }
 
 .examora-pagination {

@@ -1,213 +1,271 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Moon } from "lucide-react";
-import { User } from "firebase/auth";
-import { collection, query, where, getDocs, doc, getDoc, setDoc } from "firebase/firestore";
-import { useAuth } from "../contexts/AuthContext";
-import { db } from "../services/firebase";
+import { Bell, Moon, Sun, UserRound } from "lucide-react";
+import type { User } from "firebase/auth";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import Screen from "../components/Screen";
+import {
+  Button,
+  ConfirmationDialog,
+  SegmentedSwitch,
+  Toggle,
+  type SegmentedOption,
+} from "../components/design/DesignSystem";
+import { useAuth } from "../contexts/AuthContext";
+import { useUserExams } from "../hooks/useUserExams";
+import { isExamCompleted, parseExamDate } from "../utils/examPresentation";
+import { db } from "../services/firebase";
+import {
+  hasNotificationConsent,
+  registerPushToken,
+  saveNotificationConsent,
+  unregisterPushToken,
+} from "../services/messaging";
+
+type ReminderIntensity = "relaxed" | "nervous";
+
+const reminderOptions: SegmentedOption<ReminderIntensity>[] = [
+  { value: "relaxed", label: "Relaxed" },
+  { value: "nervous", label: "Nervous" },
+];
 
 const Profile: React.FC = () => {
-  // Tell TypeScript that logout is async
   const { user, logout } = useAuth() as {
     user: User | null;
     logout: () => Promise<void>;
   };
   const navigate = useNavigate();
+  const { exams, loading: examsLoading, error: examsError, retry } = useUserExams(user?.uid);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [reminderIntensity, setReminderIntensity] = useState<ReminderIntensity>("relaxed");
+  const [loadingPreferences, setLoadingPreferences] = useState(true);
+  const [savingPreference, setSavingPreference] = useState(false);
+  const [preferenceMessage, setPreferenceMessage] = useState<string | null>(null);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [deleteInfoOpen, setDeleteInfoOpen] = useState(false);
 
-  // Local preferences (could later be stored in Firestore)
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [reminderIntensity, setReminderIntensity] = useState<"relaxed" | "nervous">("relaxed");
-  const [examCount, setExamCount] = useState(0);
-
-  // Fetch exams count for current user
   useEffect(() => {
-    if (!user) return;
-    const fetchExams = async () => {
-      try {
-        const q = query(
-          collection(db, "exams"),
-          where("userId", "==", (user as User).uid)
-        );
-        const snap = await getDocs(q);
-        setExamCount(snap.size);
-      } catch (err) {
-        console.error("Failed to load exam count:", err);
-      }
-    };
-    fetchExams();
-  }, [user]);
-
-  // Load persisted notification preferences from users/{uid}.
-  useEffect(() => {
-    if (!user) return;
-    const loadPrefs = async () => {
-      try {
-        const snap = await getDoc(doc(db, "users", (user as User).uid));
-        if (snap.exists()) {
-          const data = snap.data();
-          if (typeof data.notificationsEnabled === "boolean") {
-            setNotificationsEnabled(data.notificationsEnabled);
-          }
-          if (data.reminderIntensity === "relaxed" || data.reminderIntensity === "nervous") {
-            setReminderIntensity(data.reminderIntensity);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load profile settings:", err);
-      }
-    };
-    loadPrefs();
-  }, [user]);
-
-  // Persist a preference change to users/{uid} (logic only — no UI change).
-  const persistProfile = async (partial: Record<string, unknown>) => {
-    if (!user) return;
-    try {
-      await setDoc(doc(db, "users", (user as User).uid), partial, { merge: true });
-    } catch (err) {
-      console.error("Failed to save profile setting:", err);
+    let active = true;
+    if (!user) {
+      setLoadingPreferences(false);
+      return () => { active = false; };
     }
-  };
+
+    setLoadingPreferences(true);
+    getDoc(doc(db, "users", user.uid))
+      .then((snapshot) => {
+        if (!active || !snapshot.exists()) return;
+        const data = snapshot.data();
+        if (typeof data.notificationsEnabled === "boolean") {
+          setNotificationsEnabled(data.notificationsEnabled && hasNotificationConsent());
+        }
+        if (data.reminderIntensity === "relaxed" || data.reminderIntensity === "nervous") {
+          setReminderIntensity(data.reminderIntensity);
+        }
+      })
+      .catch((cause: unknown) => {
+        console.error("Failed to load profile settings:", cause);
+        if (active) setPreferenceMessage("Your settings couldn't be loaded. You can try changing them again.");
+      })
+      .finally(() => {
+        if (active) setLoadingPreferences(false);
+      });
+
+    return () => { active = false; };
+  }, [user]);
 
   if (!user) return null;
 
-  const currentUser = user as User;
-  const name = currentUser.displayName || currentUser.email || "User";
-  const email = currentUser.email || "";
-  const initials = name
-    .split(" ")
-    .map((part) => part[0])
+  const displayName = user.displayName || user.email || "Examora user";
+  const initials = displayName
+    .split(/\s+/)
     .slice(0, 2)
+    .map((part) => part[0] || "")
     .join("")
     .toUpperCase();
+  const upcomingCount = exams.filter((exam) =>
+    Boolean(parseExamDate(exam.exam_date)) && !isExamCompleted(exam.exam_date)
+  ).length;
 
-  const handleSignOut = async () => {
-    await logout();
-    navigate("/login");
+  const persistPreference = async (partial: Record<string, unknown>) => {
+    try {
+      await setDoc(doc(db, "users", user.uid), partial, { merge: true });
+      return true;
+    } catch (cause) {
+      console.error("Failed to save profile setting:", cause);
+      setPreferenceMessage("We couldn't save that setting. Please try again.");
+      return false;
+    }
   };
 
-  const handleDelete = () => {
-    if (confirm("Delete your account? This cannot be undone.")) {
-      logout();
+  const handleNotificationChange = async (enabled: boolean) => {
+    setPreferenceMessage(null);
+    setSavingPreference(true);
+    try {
+      if (enabled) {
+        if (typeof window === "undefined" || !("Notification" in window)) {
+          saveNotificationConsent(false);
+          setPreferenceMessage("Notifications aren't supported in this browser. You can continue using your exam plans.");
+          return;
+        }
+
+        const token = await registerPushToken(user);
+        if (!token) {
+          saveNotificationConsent(false);
+          setNotificationsEnabled(false);
+          setPreferenceMessage(Notification.permission === "denied"
+            ? "Notifications are blocked in your browser settings. Your exam plans will still be available."
+            : "Push reminders aren't available on this device right now. Your exam plans are unchanged.");
+          return;
+        }
+
+        saveNotificationConsent(true);
+        setNotificationsEnabled(true);
+        return;
+      }
+
+      saveNotificationConsent(false);
+      await unregisterPushToken(user);
+      setNotificationsEnabled(false);
+      await persistPreference({ notificationsEnabled: false });
+    } catch (cause) {
+      console.error("Failed to update notification settings:", cause);
+      setPreferenceMessage("We couldn't update notifications. Your other exam settings are unchanged.");
+    } finally {
+      setSavingPreference(false);
+    }
+  };
+
+  const handleReminderIntensityChange = async (value: ReminderIntensity) => {
+    const next = value;
+    setPreferenceMessage(null);
+    setSavingPreference(true);
+    const saved = await persistPreference({ reminderIntensity: next });
+    if (saved) setReminderIntensity(next);
+    setSavingPreference(false);
+  };
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
       navigate("/login");
+    } catch (cause) {
+      console.error("Failed to sign out:", cause);
+      setPreferenceMessage("We couldn't sign you out. Please try again.");
+      setSignOutOpen(false);
+    } finally {
+      setSigningOut(false);
     }
   };
 
   return (
-    <Screen withNav>
-      <h1 className="font-display font-semibold text-2xl text-text-primary mb-6">
-        Profile
-      </h1>
-
-      {/* Avatar & basic info */}
-      <div className="glass p-6 flex items-center gap-4 animate-fadeInUp">
-        <div className="h-14 w-14 rounded-full bg-accent-gradient flex items-center justify-center font-display font-semibold text-white text-lg shrink-0">
-          {initials}
-        </div>
-        <div className="min-w-0">
-          <p className="font-display font-medium text-text-primary truncate">
-            {name}
-          </p>
-          <p className="text-muted text-sm truncate">{email}</p>
-        </div>
-      </div>
-
-      {/* Notifications toggle */}
-      <div className="card mt-4 animate-fadeInUp">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-text-primary text-sm font-medium">Notifications</p>
-            <p className="text-muted text-xs mt-0.5">
-              Reminders and departure alerts
-            </p>
-          </div>
-          <button
-            onClick={() => {
-              const next = !notificationsEnabled;
-              setNotificationsEnabled(next);
-              persistProfile({ notificationsEnabled: next });
-            }}
-            aria-pressed={notificationsEnabled}
-            className={`h-7 w-12 rounded-full relative transition-colors duration-300 ${notificationsEnabled ? "bg-accent" : "bg-stroke/40"
-              }`}
-          >
-            <span
-              className={`absolute top-0.5 h-6 w-6 rounded-full bg-white transition-all duration-300 ${notificationsEnabled ? "left-[22px]" : "left-0.5"
-                }`}
-            />
-          </button>
-        </div>
-      </div>
-
-      {/* Reminder intensity */}
-      <div className="card mt-4 animate-fadeInUp">
-        <p className="text-text-primary text-sm font-medium mb-1">
-          Reminder intensity
-        </p>
-        <p className="text-muted text-xs mb-4">
-          How often we should check in with you
-        </p>
-        <div className="flex bg-stroke/10 rounded-2xl p-1">
-          <button
-            onClick={() => {
-              setReminderIntensity("relaxed");
-              persistProfile({ reminderIntensity: "relaxed" });
-            }}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${reminderIntensity === "relaxed"
-                ? "bg-accent/20 text-accent"
-                : "text-muted"
-              }`}
-          >
-            Relaxed
-          </button>
-          <button
-            onClick={() => {
-              setReminderIntensity("nervous");
-              persistProfile({ reminderIntensity: "nervous" });
-            }}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${reminderIntensity === "nervous"
-                ? "bg-accent/20 text-accent"
-                : "text-muted"
-              }`}
-          >
-            Nervous
-          </button>
-        </div>
-        <p className="text-muted text-xs mt-3 leading-relaxed">
-          {reminderIntensity === "relaxed"
-            ? "A few key reminders — departure time and documents."
-            : "Frequent check-ins on documents, timing, and travel."}
-        </p>
-      </div>
-
-      {/* Appearance / Theme option */}
-      <div className="card mt-4 flex items-center gap-3 animate-fadeInUp">
-        <div className="study-icon"><Moon className="h-4 w-4" aria-hidden="true" /></div>
+    <Screen withNav className="examora-profile-page">
+      <header className="examora-page-header">
         <div>
-          <p className="text-text-primary text-sm font-medium">Appearance</p>
-          <p className="text-muted text-xs mt-0.5">OLED dark · always on</p>
+          <p className="examora-eyebrow">YOUR ACCOUNT</p>
+          <h1>Profile</h1>
         </div>
-      </div>
+      </header>
 
-      {/* Stats */}
-      <p className="text-center text-muted text-sm mt-6">
-        You've organised {examCount} exam{examCount === 1 ? "" : "s"} with
-        Examora.
-      </p>
+      <section className="examora-profile-card" aria-label="Account details">
+        <div className="examora-profile-identity">
+          <div className="examora-avatar examora-avatar--large" aria-hidden="true">
+            {initials || <UserRound size={23} />}
+          </div>
+          <div className="examora-profile-card__copy">
+            <h2>{displayName}</h2>
+            <p>{user.email || "Email not available"}</p>
+          </div>
+        </div>
+        <div className="examora-profile-stats">
+          <div><small>Exams organised</small><strong>{examsLoading || examsError ? "—" : exams.length}</strong></div>
+          <div><small>Upcoming</small><strong>{examsLoading || examsError ? "—" : upcomingCount}</strong></div>
+        </div>
+      </section>
 
-      {/* Sign out & delete */}
-      <div className="mt-8 space-y-3">
-        <button onClick={handleSignOut} className="btn-ghost w-full">
-          Sign out
-        </button>
+      <h2 className="examora-profile-section-title">Reminders</h2>
+      <section className="examora-settings-card" aria-labelledby="notifications-heading">
+        <div className="examora-settings-card__icon"><Bell size={20} aria-hidden="true" /></div>
+        <div className="examora-settings-card__content">
+          <h2 id="notifications-heading">Notifications</h2>
+          <p>Deadlines, departure nudges and the night-before document checklist.</p>
+        </div>
+        <Toggle
+          label="Enable notifications"
+          checked={notificationsEnabled}
+          disabled={loadingPreferences || savingPreference}
+          onChange={handleNotificationChange}
+        />
+      </section>
+
+      <section className="examora-settings-card examora-settings-card--stacked" aria-labelledby="reminder-heading">
+        <div className="examora-settings-card__heading">
+          <div className="examora-settings-card__icon"><Bell size={20} aria-hidden="true" /></div>
+          <div>
+            <h2 id="reminder-heading">How much reminding?</h2>
+          </div>
+        </div>
+        <SegmentedSwitch<ReminderIntensity>
+          label="Reminder frequency"
+          options={reminderOptions}
+          value={reminderIntensity}
+          onChange={handleReminderIntensityChange}
+          className="examora-reminder-switch"
+        />
+        <p className="examora-settings-note">
+          {reminderIntensity === "relaxed"
+            ? "Relaxed: one reminder the evening before, one when it's time to leave."
+            : "Nervous: extra check-ins to help you stay on top of documents and timing."}
+        </p>
+      </section>
+
+      <h2 className="examora-profile-section-title">Appearance</h2>
+      <section className="examora-settings-card" aria-label="Appearance">
+        <div className="examora-settings-card__icon"><Sun size={20} aria-hidden="true" /></div>
+        <div className="examora-settings-card__content">
+          <h2>Theme</h2>
+          <p>Warm cream in the day, easy on the eyes at night.</p>
+        </div>
+        <span className="examora-theme-setting">System <Moon size={16} aria-hidden="true" /></span>
+      </section>
+
+      {examsError && <p className="examora-profile-stat" role="status">Your exam count couldn't load. <button type="button" onClick={retry}>Retry</button></p>}
+
+      <h2 className="examora-profile-section-title">Account</h2>
+      {preferenceMessage && <p className="examora-inline-message" role="status">{preferenceMessage}</p>}
+
+      <div className="examora-profile-actions">
+        <Button variant="secondary" onClick={() => setSignOutOpen(true)}>Sign out</Button>
         <button
-          onClick={handleDelete}
-          className="w-full text-center text-danger text-sm py-2 hover:opacity-80 transition-opacity"
+          className="examora-delete-account"
+          type="button"
+          onClick={() => setDeleteInfoOpen(true)}
         >
-          Delete Account
+          Delete account
         </button>
       </div>
+
+      <ConfirmationDialog
+        open={signOutOpen}
+        title="Sign out of Examora?"
+        description="You can sign back in to see your saved exam plans and preferences."
+        confirmLabel="Sign out"
+        destructive
+        busy={signingOut}
+        onCancel={() => !signingOut && setSignOutOpen(false)}
+        onConfirm={handleSignOut}
+      />
+      <ConfirmationDialog
+        open={deleteInfoOpen}
+        title="Account deletion isn't available yet"
+        description="The current backend doesn't provide a safe account-and-data deletion flow. Nothing will be deleted from this screen."
+        confirmLabel="Okay"
+        cancelLabel="Close"
+        onCancel={() => setDeleteInfoOpen(false)}
+        onConfirm={() => setDeleteInfoOpen(false)}
+      />
     </Screen>
   );
 };

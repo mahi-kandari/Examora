@@ -211,6 +211,7 @@ export interface ExamCardProps {
   dateDay?: string;
   dateMonth?: string;
   centre: string;
+  detail?: string;
   status: ExamStatus;
   statusLabel: string;
   onOpen?: () => void;
@@ -223,6 +224,7 @@ export function ExamCard({
   dateDay,
   dateMonth,
   centre,
+  detail,
   status,
   statusLabel,
   onOpen,
@@ -250,11 +252,13 @@ export function ExamCard({
           >
             <span className="examora-exam-card__title">{title}</span>
             <span className="examora-exam-card__centre">{centre}</span>
+            {detail && <span className="examora-exam-card__detail">{detail}</span>}
           </button>
         ) : (
           <>
             <span className="examora-exam-card__title">{title}</span>
             <p className="examora-exam-card__centre">{centre}</p>
+            {detail && <p className="examora-exam-card__detail">{detail}</p>}
           </>
         )}
       </div>
@@ -284,6 +288,10 @@ export function BottomNavigation() {
 
   return (
     <nav className="examora-bottom-nav" aria-label="Main navigation">
+      <NavLink className="examora-bottom-nav__brand" to="/home" aria-label="Examora home">
+        <img src="/design-assets/illustrations/examora-logo.svg" alt="" />
+        <span>Examora</span>
+      </NavLink>
       <ul className="examora-bottom-nav__list">
         {navigationItems.map(({ to, label, icon: Icon, exact }) => {
           const active = exact
@@ -314,12 +322,16 @@ export interface ProgressIndicatorProps {
   currentStep: number;
   totalSteps: number;
   label?: string;
+  valueText?: string;
+  indeterminate?: boolean;
 }
 
 export function ProgressIndicator({
   currentStep,
   totalSteps,
   label,
+  valueText,
+  indeterminate = false,
 }: ProgressIndicatorProps) {
   const safeTotal = Math.max(0, totalSteps);
   const safeCurrent = Math.min(Math.max(currentStep, 0), safeTotal);
@@ -327,17 +339,20 @@ export function ProgressIndicator({
 
   return (
     <div
-      className="examora-progress"
+      className={`examora-progress${indeterminate ? " examora-progress--indeterminate" : ""}`}
       role="progressbar"
       aria-label={label || "Progress"}
-      aria-valuemin={0}
-      aria-valuemax={safeTotal}
-      aria-valuenow={safeCurrent}
+      aria-valuemin={indeterminate ? undefined : 0}
+      aria-valuemax={indeterminate ? undefined : safeTotal}
+      aria-valuenow={indeterminate ? undefined : safeCurrent}
     >
       <div className="examora-progress__track" aria-hidden="true">
-        <div className="examora-progress__value" style={{ width: `${percentage}%` }} />
+        <div
+          className="examora-progress__value"
+          style={indeterminate ? undefined : { width: `${percentage}%` }}
+        />
       </div>
-      <span>{safeCurrent} of {safeTotal}</span>
+      <span>{valueText || `${safeCurrent} of ${safeTotal}`}</span>
     </div>
   );
 }
@@ -538,6 +553,7 @@ export interface ConfirmationDialogProps {
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  busy?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -549,6 +565,7 @@ export function ConfirmationDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   destructive = false,
+  busy = false,
   onCancel,
   onConfirm,
 }: ConfirmationDialogProps) {
@@ -582,8 +599,8 @@ export function ConfirmationDialog({
       <h2 className="examora-dialog__title" id={titleId}>{title}</h2>
       <p className="examora-dialog__description" id={descriptionId}>{description}</p>
       <div className="examora-dialog__actions">
-        <Button variant="secondary" onClick={onCancel}>{cancelLabel}</Button>
-        <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm}>
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
+        <Button variant={destructive ? "danger" : "primary"} onClick={onConfirm} loading={busy}>
           {confirmLabel}
         </Button>
       </div>
