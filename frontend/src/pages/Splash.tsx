@@ -1,9 +1,9 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import examoraLogo from "../assets/examora-logo.png";
+import { BrandMark } from "../components/EntryIllustration";
 import "../styles/brand-screens.css";
 
-const Splash: React.FC = () => {
+const Splash = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -13,15 +13,20 @@ const Splash: React.FC = () => {
 
   return (
     <main className="examora-splash">
-      <div className="examora-splash__glow" aria-hidden="true" />
       <div className="examora-splash__center">
-        <img className="examora-brand-mark examora-brand-mark--splash" src={examoraLogo} alt="Examora logo" />
-        <p className="examora-splash__eyebrow">YOUR EXAM DAY, IN ORDER</p>
+        <BrandMark className="examora-brand-mark examora-brand-mark--splash" />
         <h1>Examora</h1>
         <p className="examora-splash__tagline">Your calm, clear exam-day plan.</p>
       </div>
-      <div className="examora-splash__progress" role="status" aria-label="Loading Examora">
-        <span />
+      <div
+        className="examora-splash__progress"
+        role="progressbar"
+        aria-label="Loading Examora"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={62}
+      >
+        <span className="examora-splash__progress-fill" />
       </div>
     </main>
   );

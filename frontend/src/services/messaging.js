@@ -8,8 +8,29 @@ import { doc, setDoc, updateDoc, deleteField } from 'firebase/firestore';
 import { db } from './firebase';
 
 const VAPID_KEY = import.meta.env.VITE_VAPID_KEY;
+const NOTIFICATION_CONSENT_KEY = 'examora_notification_consent';
 
 let messagingInstance = null;
+
+export function hasNotificationConsent() {
+  try {
+    return typeof window !== 'undefined'
+      && window.localStorage.getItem(NOTIFICATION_CONSENT_KEY) === 'granted';
+  } catch (err) {
+    console.warn('Notification consent could not be read:', err);
+    return false;
+  }
+}
+
+export function saveNotificationConsent(granted) {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(NOTIFICATION_CONSENT_KEY, granted ? 'granted' : 'skipped');
+    }
+  } catch (err) {
+    console.warn('Notification consent could not be saved:', err);
+  }
+}
 
 async function getMessagingInstance() {
   if (messagingInstance) return messagingInstance;

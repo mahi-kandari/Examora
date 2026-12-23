@@ -1,172 +1,305 @@
-import React, { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { Button, SegmentedSwitch, TextField } from "../components/design/DesignSystem";
+import { BrandMark } from "../components/EntryIllustration";
 import { useAuth } from "../contexts/AuthContext";
-import examoraLogo from "../assets/examora-logo.png";
 import "../styles/brand-screens.css";
 
-type Mode = "signin" | "signup";
+type Mode = "signin" | "create";
+type FieldName = "name" | "email" | "password";
+type LoadingAction = "submit" | "google" | "reset" | null;
 
-const Login: React.FC = () => {
+interface AuthActions {
+  loginWithEmail: (email: string, password: string) => Promise<unknown>;
+  signupWithEmail: (name: string, email: string, password: string) => Promise<unknown>;
+  loginWithGoogle: () => Promise<unknown>;
+  resetPassword: (email: string) => Promise<unknown>;
+}
+
+interface FieldError {
+  field: FieldName;
+  message: string;
+}
+
+function isValidEmail(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+function getErrorCode(error: unknown): string {
+  if (
+    error
+    && typeof error === "object"
+    && "code" in error
+    && typeof error.code === "string"
+  ) {
+    return error.code;
+  }
+  return "";
+}
+
+const Login = () => {
   const [mode, setMode] = useState<Mode>("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [shake, setShake] = useState(false);
-  const { loginWithEmail, signupWithEmail, loginWithGoogle } = useAuth() as {
-    loginWithEmail: (email: string, password: string) => Promise<void>;
-    signupWithEmail: (name: string, email: string, password: string) => Promise<void>;
-    loginWithGoogle: () => Promise<void>;
-  };
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const [formError, setFormError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
+  const { loginWithEmail, signupWithEmail, loginWithGoogle, resetPassword } =
+    useAuth() as AuthActions;
   const navigate = useNavigate();
 
-  const triggerError = (message: string) => {
-    setError(message);
-    setShake(true);
-    setTimeout(() => setShake(false), 400);
-  };
+  const nameError = fieldError?.field === "name"
+    ? fieldError.message
+    : submitAttempted && mode === "create" && !name.trim()
+      ? "Enter your full name."
+      : undefined;
+  const emailError = fieldError?.field === "email"
+    ? fieldError.message
+    : submitAttempted && !isValidEmail(email)
+      ? email.trim()
+        ? "That email looks incomplete — check for a missing “.edu” or “.com”."
+        : "Enter your email address."
+      : undefined;
+  const passwordError = fieldError?.field === "password"
+    ? fieldError.message
+    : submitAttempted && !password
+      ? "Enter your password."
+      : submitAttempted && mode === "create" && password.length < 8
+        ? "Use at least 8 characters."
+        : undefined;
+  const loading = loadingAction !== null;
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    if (!email || !password || (mode === "signup" && !name)) {
-      triggerError("Please fill in all fields to continue.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      if (mode === "signin") await loginWithEmail(email, password);
-      else await signupWithEmail(name, email, password);
-      navigate("/permissions");
-    } catch (err: any) {
-      triggerError(err?.message || "Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      await loginWithGoogle();
-      navigate("/permissions");
-    } catch (err: any) {
-      triggerError(err?.message || "Google sign-in failed.");
-    } finally {
-      setLoading(false);
-    }
+  const clearFeedback = () => {
+    setFieldError(null);
+    setFormError("");
+    setSuccessMessage("");
   };
 
   const changeMode = (nextMode: Mode) => {
     setMode(nextMode);
-    setError(null);
+    setSubmitAttempted(false);
+    clearFeedback();
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitAttempted(true);
+    clearFeedback();
+
+    if (
+      !isValidEmail(email)
+      || !password
+      || (mode === "create" && (!name.trim() || password.length < 8))
+    ) {
+      return;
+    }
+
+    setLoadingAction("submit");
+    try {
+      if (mode === "signin") {
+        await loginWithEmail(email.trim(), password);
+      } else {
+        await signupWithEmail(name.trim(), email.trim(), password);
+      }
+      navigate("/permissions");
+    } catch (error) {
+      const code = getErrorCode(error);
+      if (code === "auth/invalid-email") {
+        setFieldError({ field: "email", message: "That email looks incomplete — check for a missing “.edu” or “.com”." });
+      } else if (code === "auth/email-already-in-use") {
+        setFieldError({ field: "email", message: "An account already uses this email. Try signing in instead." });
+      } else if (code === "auth/weak-password") {
+        setFieldError({ field: "password", message: "Choose a stronger password with at least 8 characters." });
+      } else if (
+        code === "auth/invalid-credential"
+        || code === "auth/wrong-password"
+        || code === "auth/user-not-found"
+      ) {
+        setFieldError({ field: "password", message: "Incorrect password. Try again, or reset it below." });
+        setFormError("We couldn't sign you in. Nothing is lost — your plans are saved to your account.");
+      } else if (code === "auth/network-request-failed") {
+        setFormError("We couldn't connect. Check your connection and try again.");
+      } else {
+        setFormError(mode === "signin"
+          ? "We couldn't sign you in. Please check your details and try again."
+          : "We couldn't create your account. Please try again.");
+      }
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
+  const handleGoogle = async () => {
+    clearFeedback();
+    setLoadingAction("google");
+    try {
+      await loginWithGoogle();
+      navigate("/permissions");
+    } catch (error) {
+      if (getErrorCode(error) !== "auth/popup-closed-by-user") {
+        setFormError("Google sign-in didn't finish. Please try again.");
+      }
+    } finally {
+      setLoadingAction(null);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    clearFeedback();
+    if (!isValidEmail(email)) {
+      setSubmitAttempted(true);
+      setFieldError({
+        field: "email",
+        message: email.trim()
+          ? "That email looks incomplete — check for a missing “.edu” or “.com”."
+          : "Enter your email address first.",
+      });
+      return;
+    }
+
+    setLoadingAction("reset");
+    try {
+      await resetPassword(email.trim());
+      setSuccessMessage("If an account exists for this email, you'll receive a reset link.");
+    } catch (error) {
+      if (getErrorCode(error) === "auth/user-not-found") {
+        setSuccessMessage("If an account exists for this email, you'll receive a reset link.");
+      } else {
+        setFormError("We couldn't send a reset link. Please try again.");
+      }
+    } finally {
+      setLoadingAction(null);
+    }
   };
 
   return (
-    <main className={`examora-auth${shake ? " is-shaking" : ""}`}>
-      <div className="examora-auth__glow examora-auth__glow--one" aria-hidden="true" />
-      <div className="examora-auth__glow examora-auth__glow--two" aria-hidden="true" />
-
+    <main className="examora-auth">
       <section className="examora-auth__content" aria-labelledby="auth-title">
-        <header className="examora-auth__intro">
-          <img className="examora-brand-mark" src={examoraLogo} alt="Examora logo" />
-          <p className="examora-auth__eyebrow">YOUR EXAM DAY, IN ORDER</p>
+        <header className="examora-auth__brand">
+          <BrandMark className="examora-brand-mark" />
+          <div>
+            <p className="examora-auth__eyebrow">Examora</p>
+            <p className="examora-auth__brand-line">Your calm, clear exam-day plan</p>
+          </div>
+        </header>
+
+        <div className="examora-auth__intro">
           <h1 id="auth-title" className="examora-auth__title">
-            {mode === "signin" ? "Welcome back." : "Start with a clear plan."}
+            {mode === "signin" ? "Welcome back" : "Create your account"}
           </h1>
           <p className="examora-auth__subtitle">
             {mode === "signin"
-              ? "Your exam logistics, simplified."
-              : "Keep every exam detail in one calm place."}
+              ? "Sign in to see your exam plans and reminders."
+              : "A minute now, a calmer exam morning later."}
           </p>
-        </header>
-
-        <div className="examora-auth__switch" role="tablist" aria-label="Account access">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "signin"}
-            className={mode === "signin" ? "is-selected" : ""}
-            onClick={() => changeMode("signin")}
-          >
-            Sign in
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "signup"}
-            className={mode === "signup" ? "is-selected" : ""}
-            onClick={() => changeMode("signup")}
-          >
-            Create account
-          </button>
         </div>
 
+        <SegmentedSwitch
+          className="examora-auth__switch"
+          label="Account mode"
+          options={[
+            { value: "signin", label: "Sign in" },
+            { value: "create", label: "Create account" },
+          ]}
+          value={mode}
+          onChange={changeMode}
+        />
+
         <form className="examora-auth__form" onSubmit={handleSubmit} noValidate>
-          {mode === "signup" && (
-            <label className="examora-auth__field">
-              <span>Full name</span>
-              <input
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Your name"
-              />
-            </label>
+          {mode === "create" && (
+            <TextField
+              autoComplete="name"
+              error={nameError}
+              label="Full name"
+              onChange={(event) => {
+                setName(event.target.value);
+                clearFeedback();
+              }}
+              placeholder="e.g. Mood Sharma"
+              value={name}
+            />
           )}
 
-          <label className="examora-auth__field">
-            <span>Email address</span>
-            <input
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.com"
-            />
-          </label>
+          <TextField
+            autoComplete="email"
+            error={emailError}
+            label="Email"
+            onChange={(event) => {
+              setEmail(event.target.value);
+              clearFeedback();
+            }}
+            placeholder="you@university.edu"
+            type="email"
+            value={email}
+          />
 
-          <label className="examora-auth__field examora-auth__field--password">
-            <span>Password</span>
-            <input
-              type={showPassword ? "text" : "password"}
-              autoComplete={mode === "signin" ? "current-password" : "new-password"}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 6 characters"
-            />
-            <button type="button" onClick={() => setShowPassword((visible) => !visible)}>
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </label>
+          <TextField
+            autoComplete={mode === "signin" ? "current-password" : "new-password"}
+            error={passwordError}
+            hint={mode === "create"
+              ? "At least 8 characters. Something you'll remember on exam morning."
+              : undefined}
+            label="Password"
+            onChange={(event) => {
+              setPassword(event.target.value);
+              clearFeedback();
+            }}
+            placeholder={mode === "create" ? "Choose a password" : "Your password"}
+            type="password"
+            value={password}
+          />
 
-          {error && <p className="examora-auth__error" role="alert">{error}</p>}
+          {mode === "signin" && (
+            <Button
+              className="examora-auth__forgot"
+              disabled={loading}
+              onClick={handlePasswordReset}
+              variant="ghost"
+            >
+              Forgot password?
+            </Button>
+          )}
 
-          <button className="examora-auth__submit" type="submit" disabled={loading}>
-            <span>{loading ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</span>
-            {!loading && <ArrowRight aria-hidden="true" />}
-          </button>
+          {formError && (
+            <div className="examora-auth__notice" role="alert">
+              <strong>{formError}</strong>
+            </div>
+          )}
+          {successMessage && (
+            <p className="examora-auth__message" role="status">{successMessage}</p>
+          )}
+
+          <Button
+            className="examora-auth__submit"
+            disabled={loading && loadingAction !== "submit"}
+            loading={loadingAction === "submit"}
+            type="submit"
+          >
+            {loadingAction === "submit"
+              ? mode === "signin" ? "Signing you in…" : "Creating your account…"
+              : mode === "signin" ? "Sign in" : "Create account"}
+          </Button>
         </form>
 
         <div className="examora-auth__divider"><span>or</span></div>
 
-        <button className="examora-auth__google" type="button" onClick={handleGoogle} disabled={loading}>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 18 18">
-            <path fill="#EA4335" d="M9 3.6c1.3 0 2.5.45 3.4 1.34l2.55-2.55C13.44.9 11.37 0 9 0 5.48 0 2.44 2.02.96 4.96l2.98 2.31C4.6 5.1 6.62 3.6 9 3.6Z" />
-            <path fill="#4285F4" d="M17.64 9.2c0-.63-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.88 2.7-6.62Z" />
-            <path fill="#FBBC05" d="M3.94 10.73A5.4 5.4 0 0 1 3.66 9c0-.6.1-1.19.28-1.73V4.99H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.02l2.98-2.29Z" />
-            <path fill="#34A853" d="M9 18c2.37 0 4.36-.78 5.82-2.12l-2.9-2.26c-.8.55-1.84.87-2.92.87-2.38 0-4.4-1.5-5.06-3.67L.96 13.02C2.44 15.98 5.48 18 9 18Z" />
-          </svg>
-          <span>Continue with Google</span>
-        </button>
+        <Button
+          className="examora-auth__google"
+          disabled={loading}
+          loading={loadingAction === "google"}
+          onClick={handleGoogle}
+          variant="secondary"
+        >
+          <span className="examora-auth__google-mark" aria-hidden="true">G</span>
+          Continue with Google
+        </Button>
 
-        <p className="examora-auth__legal">By continuing, you agree to our Terms and Privacy Policy.</p>
+        <p className="examora-auth__legal">
+          By continuing you agree to Examora&apos;s Terms and Privacy Policy. Your admit cards stay yours — we only read what you upload.
+        </p>
       </section>
     </main>
   );

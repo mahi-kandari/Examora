@@ -5,6 +5,7 @@ import {
 	createUserWithEmailAndPassword,
 	getAuth,
 	setPersistence,
+	sendPasswordResetEmail,
 	signInWithEmailAndPassword,
 	signInWithPopup,
 } from 'firebase/auth';
@@ -33,6 +34,8 @@ export const loginWithGoogle = () => signInWithPopup(auth, googleProvider);
 
 export const loginWithEmail = (email, password) =>
 	signInWithEmailAndPassword(auth, email, password);
+
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 
 export const signupWithEmail = (email, password) =>
 	createUserWithEmailAndPassword(auth, email, password);

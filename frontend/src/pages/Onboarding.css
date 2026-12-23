@@ -1,194 +1,97 @@
-.examora-onboarding {
-  --onboarding-ink: #381a0e;
-  --onboarding-copy: #4d2b1c;
-  --onboarding-cta: #381a0e;
-  --onboarding-cta-copy: #fff5db;
-  box-sizing: border-box;
-  display: flex;
-  min-height: 100svh;
-  width: 100%;
-  align-items: stretch;
-  justify-content: stretch;
-  padding: 0;
-  background: #ffe578;
-  color: var(--onboarding-ink);
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-}
-
-.examora-onboarding *,
-.examora-onboarding *::before,
-.examora-onboarding *::after {
-  box-sizing: border-box;
-}
-
-.examora-onboarding__layout {
-  display: flex;
-  width: 100%;
-  min-height: 100svh;
-  align-items: stretch;
-  justify-content: stretch;
-}
-
-.examora-onboarding__phone {
-  position: relative;
-  container-type: inline-size;
-  width: 100%;
-  min-height: 100svh;
-  overflow: hidden;
-  border-radius: 0;
-  color: var(--onboarding-ink);
-  isolation: isolate;
-}
-
-.examora-onboarding__phone--sunshine { background: #ffe578; }
-.examora-onboarding__phone--peach { background: #ffc79c; }
-.examora-onboarding__phone--orange { background: #ff7833; }
-.examora-onboarding__phone { animation: onboarding-enter .28s ease-out both; }
-@keyframes onboarding-enter {
-  from { opacity: .72; transform: translateX(16px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.examora-onboarding__brand-row,
-.examora-onboarding__heading,
-.examora-onboarding__description,
-.examora-onboarding__art,
-.examora-onboarding__pagination,
-.examora-onboarding__cta {
-  position: absolute;
-}
-
-.examora-onboarding__brand-row {
-  top: max(28px, 4.5svh);
-  right: max(24px, 6vw);
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
 .examora-onboarding__skip {
-  padding: 0;
+  min-height: 40px;
+  align-self: flex-end;
+  padding: 8px 4px;
   border: 0;
   background: transparent;
-  color: var(--onboarding-ink);
+  color: var(--examora-ink-secondary);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: var(--examora-weight-bold);
   cursor: pointer;
-  font-size: clamp(16px, 1.6vw, 20px);
-  font-weight: 600;
-  line-height: 1.25;
+}
+
+.examora-onboarding__copy {
+  animation: examora-entry-copy .2s ease-out both;
 }
 
 .examora-onboarding__heading {
-  top: 9%;
-  left: max(24px, calc((100% - 920px) / 2));
-  width: min(calc(100% - 48px), 920px);
   margin: 0;
-  color: var(--onboarding-ink);
-  font-family: var(--font-display);
-  font-size: clamp(36px, 5.4vw, 64px);
-  font-weight: 700;
-  letter-spacing: -.035em;
-  line-height: 1.115;
-  white-space: pre-line;
+  color: var(--examora-ink);
+  font-size: var(--examora-font-display);
+  font-weight: var(--examora-weight-heavy);
+  letter-spacing: -.015em;
+  line-height: var(--examora-leading-display);
 }
+
 .examora-onboarding__description {
-  top: 22%;
-  left: max(24px, calc((100% - 920px) / 2));
-  width: min(calc(100% - 48px), 720px);
-  margin: 0;
-  color: var(--onboarding-copy);
-  font-size: clamp(18px, 2vw, 24px);
-  font-weight: 400;
-  line-height: 1.385;
+  margin: 10px 0 0;
+  color: var(--examora-ink-secondary);
+  font-size: var(--examora-font-body);
+  line-height: var(--examora-leading-body);
 }
 
-.examora-onboarding__art {
-  top: 34%;
-  left: 50%;
-  width: min(82vw, 460px, calc(48svh * 240 / 291));
-  aspect-ratio: 240 / 291;
-  overflow: hidden;
-  transform: translateX(-50%);
-}
-.examora-onboarding__art-layer,
-.examora-onboarding__art-bleed {
-  position: absolute;
-  display: block;
-}
-.examora-onboarding__art-bleed { inset: 0; }
-.examora-onboarding__art-bleed img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-}
-
-.examora-onboarding__pagination {
-  top: 84%;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  transform: translateX(-50%);
-}
-.examora-onboarding__dot {
+.examora-onboarding__illustration-panel {
   display: grid;
-  width: 10px;
-  height: 10px;
-  flex: 0 0 auto;
   place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  cursor: pointer;
-}
-.examora-onboarding__dot img { display: block; width: 100%; height: 100%; }
-.examora-onboarding__dot.is-active {
-  width: 30px;
-  height: 10px;
-  border-radius: 999px;
-  background: var(--onboarding-ink);
+  margin: 26px 0 8px;
+  padding: 26px 10px 8px;
+  border-radius: 26px;
 }
 
-.examora-onboarding__cta {
-  top: auto;
-  bottom: max(28px, 5svh);
-  left: 50%;
-  display: flex;
-  width: min(calc(100% - 48px), 640px);
-  height: clamp(58px, 8svh, 76px);
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--onboarding-cta);
-  color: var(--onboarding-cta-copy);
-  cursor: pointer;
-  font-family: var(--font-display);
-  font-size: clamp(18px, 2vw, 24px);
-  font-weight: 600;
-  line-height: 1;
-  text-align: left;
-  transition: filter .18s ease;
-  transform: translateX(-50%);
+.examora-onboarding__illustration-panel--amber {
+  background: var(--examora-amber-tint);
 }
-.examora-onboarding__cta:hover { filter: brightness(1.08); }
-.examora-onboarding__cta:active { filter: brightness(.94); }
-.examora-onboarding__cta svg { width: 28px; height: 28px; stroke-width: 1.8; }
+
+.examora-onboarding__illustration-panel--peach {
+  background: var(--examora-peach-tint);
+}
+
+.examora-onboarding__illustration-panel--orange {
+  background: var(--examora-orange-tint);
+}
+
+.examora-onboarding__illustration {
+  display: block;
+  width: min(252px, 100%);
+  height: auto;
+}
+
+.examora-onboarding__footer {
+  margin-top: auto;
+  padding-top: 22px;
+}
+
+.examora-onboarding__footer .examora-pagination {
+  margin-bottom: 18px;
+}
+
+.examora-onboarding__continue {
+  justify-content: flex-start;
+}
+
+.examora-onboarding__continue svg {
+  margin-left: auto;
+}
+
 .examora-onboarding button:focus-visible {
-  outline: 2px solid var(--onboarding-ink);
+  outline: 2px solid var(--examora-amber);
   outline-offset: 3px;
 }
 
-@media (max-height: 700px) {
-  .examora-onboarding__heading { top: 7%; }
-  .examora-onboarding__description { top: 20%; }
-  .examora-onboarding__art { top: 31%; }
-  .examora-onboarding__pagination { top: 82%; }
+@keyframes examora-entry-copy {
+  from {
+    opacity: .8;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .examora-onboarding__cta,
-  .examora-onboarding__phone { transition: none; animation: none; }
+  .examora-onboarding__copy {
+    animation: none;
+  }
 }

@@ -4,6 +4,7 @@ import {
 	auth,
 	loginWithEmail,
 	loginWithGoogle,
+	resetPassword,
 	signupWithEmail,
 } from '../services/firebase';
 import {
@@ -11,7 +12,11 @@ import {
 	onAuthStateChanged,
 	signOut,
 } from 'firebase/auth';
-import { registerPushToken, unregisterPushToken } from '../services/messaging';
+import {
+	hasNotificationConsent,
+	registerPushToken,
+	unregisterPushToken,
+} from '../services/messaging';
 
 const AuthContext = createContext(null);
 
@@ -23,9 +28,7 @@ export function AuthProvider({ children }) {
 		const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
 			setUser(currentUser);
 			setLoading(false);
-			if (currentUser) {
-				// Best-effort: request notification permission and persist the FCM
-				// device token on users/{uid} so the backend can reach this device.
+			if (currentUser && hasNotificationConsent()) {
 				registerPushToken(currentUser);
 			}
 		});
@@ -41,6 +44,7 @@ export function AuthProvider({ children }) {
 				return loginWithGoogle();
 			},
 			loginWithEmail,
+			resetPassword,
 			signupWithEmail: async (name, email, password) => {
 				const credential = await signupWithEmail(email, password);
 				if (credential?.user && name) {
