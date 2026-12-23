@@ -5,6 +5,14 @@ export type EntryIllustrationName =
   | "ill-bell"
   | "ill-pin";
 
+const illustrationUrls: Record<EntryIllustrationName, string> = {
+  "ill-folder": "/design-assets/illustrations/folder.svg",
+  "ill-bag": "/design-assets/illustrations/bag.svg",
+  "ill-checklist": "/design-assets/illustrations/checklist.svg",
+  "ill-bell": "/design-assets/illustrations/bell.svg",
+  "ill-pin": "/design-assets/illustrations/pin.svg",
+};
+
 interface EntryIllustrationProps {
   name: EntryIllustrationName;
   label: string;
@@ -17,15 +25,11 @@ export function EntryIllustration({
   className = "",
 }: EntryIllustrationProps) {
   return (
-    <svg
+    <img
       className={className}
-      viewBox="0 0 260 200"
-      role="img"
-      aria-label={label}
-      focusable="false"
-    >
-      <use href={`/entry-illustrations.svg#${name}`} />
-    </svg>
+      src={illustrationUrls[name]}
+      alt={label}
+    />
   );
 }
 
@@ -35,14 +39,10 @@ interface BrandMarkProps {
 
 export function BrandMark({ className = "" }: BrandMarkProps) {
   return (
-    <svg
+    <img
       className={className}
-      viewBox="0 0 64 64"
-      role="img"
-      aria-label="Examora logo"
-      focusable="false"
-    >
-      <use href="/entry-illustrations.svg#logo" />
-    </svg>
+      src="/design-assets/illustrations/examora-logo.svg"
+      alt="Examora logo"
+    />
   );
 }
