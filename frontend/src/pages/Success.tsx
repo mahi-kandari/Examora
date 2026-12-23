@@ -1,459 +1,323 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { doc, onSnapshot } from "firebase/firestore";
-import { User } from "firebase/auth";
-import { useAuth } from "../contexts/AuthContext";
-import { db } from "../services/firebase";
-import Screen from "../components/Screen";
-import { Rocket } from "lucide-react";
+import type { User } from "firebase/auth";
+import { ArrowRight, Check, MapPin, Route } from "lucide-react";
 import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
   PointElement,
   LineElement,
-  Filler,
   Tooltip,
 } from "chart.js";
 import { Line } from "react-chartjs-2";
+import Screen from "../components/Screen";
+import {
+  Button,
+  ErrorState,
+  LoadingState,
+} from "../components/design/DesignSystem";
+import { useAuth } from "../contexts/AuthContext";
+import { useCountdown } from "../hooks/useCountdown";
+import { db } from "../services/firebase";
+import { getGateClosingTime, getTrafficPoints } from "../utils/examSchedule";
+import { formatExamDate } from "../utils/examPresentation";
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip);
 
-function parseTimeStringToMinutes(timeStr?: string): number {
-  if (!timeStr) return -1;
-  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
-  if (!match) return -1;
-  let [, hourText, minuteText, meridiem] = match;
-  let hour = Number(hourText) % 12;
-  if (meridiem.toUpperCase() === "PM") hour += 12;
-  return hour * 60 + Number(minuteText);
+interface SuccessExam {
+  id: string;
+  exam_title?: string;
+  exam_date?: string;
+  reporting_time?: string;
+  gate_closing_time?: string;
+  gate_details?: string;
+  extracted_instructions?: string[] | string;
+  safe_departure_time?: string;
+  predicted_arrival_time?: string;
+  travel_minutes?: number;
+  center_name?: string;
+  center_address?: string;
+  center?: string;
+  required_documents?: string[] | string;
+  reminders?: unknown[];
+  traffic_data?: Record<string, number>;
+  traffic_data_source?: "live" | "estimated" | null;
+  location_shared?: boolean;
+  location_permission?: "granted" | "denied";
 }
 
-function useCountdown(examDate: string | undefined, timeStr: string | undefined) {
-  const [remaining, setRemaining] = useState("--:--:--");
-
-  useEffect(() => {
-    if (!examDate || !timeStr) return;
-    const [time, meridiem] = timeStr.split(" ");
-    const [h, m] = time.split(":").map(Number);
-    let hour24 = h % 12;
-    if (meridiem === "PM") hour24 += 12;
-
-    const deadline = new Date(
-      `${examDate}T${String(hour24).padStart(2, "0")}:${String(m).padStart(2, "0")}:00`
-    );
-
-    const tick = () => {
-      const now = new Date();
-      const diff = deadline.getTime() - now.getTime();
-      if (diff <= 0) {
-        setRemaining("Time to leave!");
-        return;
-      }
-      const hrs = Math.floor(diff / 3600000);
-      const mins = Math.floor((diff % 3600000) / 60000);
-      const secs = Math.floor((diff % 60000) / 1000);
-      setRemaining(
-        `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
-      );
-    };
-
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [examDate, timeStr]);
-
-  return remaining;
-}
-
-interface ResolvedMilestones {
-  safeDepStr: string;
-  safeDepMin: number;
-  reportingStr: string;
-  reportingMin: number;
-  gateClosingStr: string;
-  gateClosingMin: number;
-}
-
-function resolveExamMilestones(exam: any): ResolvedMilestones {
-  let depMin = parseTimeStringToMinutes(exam?.safe_departure_time);
-  let repMin = parseTimeStringToMinutes(exam?.reporting_time);
-  let gateMin = parseTimeStringToMinutes(exam?.gate_closing_time);
-
-  if (gateMin < 0 && exam?.gate_details && typeof exam.gate_details === "string") {
-    const match = exam.gate_details.match(/(\d{1,2}:\d{2}\s*[AP]?M?)/i);
-    if (match) gateMin = parseTimeStringToMinutes(match[1]);
-  }
-
-  if (repMin < 0 && depMin >= 0) repMin = depMin + 30;
-  if (repMin < 0) repMin = 540; // 09:00 AM
-
-  if (depMin < 0) depMin = Math.max(0, repMin - 30);
-  if (gateMin < 0) gateMin = repMin + 30;
-
-  if (depMin >= repMin) depMin = Math.max(0, repMin - 30);
-  if (gateMin <= repMin) gateMin = repMin + 30;
-
-  return {
-    safeDepStr: formatMinutesToTimeString(depMin),
-    safeDepMin: depMin,
-    reportingStr: formatMinutesToTimeString(repMin),
-    reportingMin: repMin,
-    gateClosingStr: formatMinutesToTimeString(gateMin),
-    gateClosingMin: gateMin,
-  };
-}
-
-function buildExamTrafficData(milestones: ResolvedMilestones): Array<{ label: string; min: number; duration: number }> {
-  const { safeDepMin, reportingMin, gateClosingMin, safeDepStr, reportingStr, gateClosingStr } = milestones;
-
-  const windowStart = Math.max(0, safeDepMin - 45);
-  const windowEnd = Math.min(1439, gateClosingMin + 15);
-
-  const slotSet = new Map<number, string>();
-
-  for (let m = windowStart; m <= windowEnd; m += 15) {
-    slotSet.set(m, formatMinutesToTimeString(m));
-  }
-
-  slotSet.set(safeDepMin, safeDepStr);
-  slotSet.set(reportingMin, reportingStr);
-  slotSet.set(gateClosingMin, gateClosingStr);
-
-  const sortedMinutes = Array.from(slotSet.keys()).sort((a, b) => a - b);
-  const totalSlots = sortedMinutes.length;
-  const peakIndex = Math.floor(totalSlots * 0.4);
-
-  return sortedMinutes.map((min, idx) => {
-    const label = slotSet.get(min)!;
-    const dist = idx - peakIndex;
-    const weight = Math.exp(-0.5 * (dist / 3) ** 2);
-    let travelTime = Math.round(22 + 18 * weight);
-
-    if (min === safeDepMin) travelTime = Math.round(26 + 14 * weight);
-    if (min === reportingMin) travelTime = Math.round(22 + 18 * weight);
-    if (min === gateClosingMin) travelTime = Math.round(20 + 10 * weight);
-
-    return { label, min, duration: travelTime };
-  });
-}
-
-function formatMinutesToTimeString(totalMinutes: number): string {
-  const m = ((totalMinutes % 1440) + 1440) % 1440;
-  const h24 = Math.floor(m / 60);
-  const min = m % 60;
-  const meridiem = h24 >= 12 ? "PM" : "AM";
-  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${String(h12).padStart(2, "0")}:${String(min).padStart(2, "0")} ${meridiem}`;
+function toList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
+  return typeof value === "string"
+    ? value.split(",").map((item) => item.trim()).filter(Boolean)
+    : [];
 }
 
 const Success: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth() as { user: User | null; logout: () => Promise<void> };
-
-  const [exam, setExam] = useState<any>(null);
+  const { user } = useAuth() as { user: User | null };
+  const [exam, setExam] = useState<SuccessExam | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retryKey, setRetryKey] = useState(0);
 
-  // ✅ Listen to the exam document in real time – always shows the latest data
   useEffect(() => {
-    if (!id) return;
-    const unsubscribe = onSnapshot(doc(db, "exams", id), (snap) => {
-      if (snap.exists()) {
-        setExam({ id: snap.id, ...snap.data() });
+    if (!id) {
+      setError("This exam link is incomplete.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    const unsubscribe = onSnapshot(
+      doc(db, "exams", id),
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          setExam(null);
+          setError("This exam plan couldn't be found.");
+          setLoading(false);
+          return;
+        }
+        setExam({ ...snapshot.data(), id: snapshot.id } as SuccessExam);
         setLoading(false);
-      } else {
+      },
+      (cause) => {
+        console.error("Failed to load the saved exam plan:", cause);
+        setError("We couldn't load the saved plan. Check your connection and try again.");
         setLoading(false);
       }
-    });
+    );
     return () => unsubscribe();
-  }, [id]);
+  }, [id, retryKey]);
 
+  const trafficPoints = useMemo(() => getTrafficPoints(exam?.traffic_data), [exam?.traffic_data]);
   const countdown = useCountdown(exam?.exam_date, exam?.safe_departure_time);
+  const firstName = user?.displayName?.split(/\s+/)[0]
+    || user?.email?.split("@")[0]
+    || "there";
+  const chartColors = useMemo(() => {
+    const readToken = (name: string) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return {
+      line: readToken("--examora-amber"),
+      text: readToken("--examora-ink-muted"),
+      grid: readToken("--examora-line-subtle"),
+    };
+  }, []);
 
-  const storedPermission = localStorage.getItem("examora_location_permission");
+  const chartData = useMemo(() => ({
+    labels: trafficPoints.map((point) => point.label),
+    datasets: [{
+      data: trafficPoints.map((point) => point.travelMinutes),
+      borderColor: chartColors.line,
+      backgroundColor: chartColors.line,
+      borderWidth: 2.5,
+      pointRadius: 2.5,
+      pointHoverRadius: 5,
+      pointBackgroundColor: chartColors.line,
+      pointBorderWidth: 0,
+      tension: .25,
+    }],
+  }), [trafficPoints, chartColors]);
 
-  const isLocationDenied =
-    (exam as any)?.location_permission === "denied" ||
-    (exam as any)?.location_shared === false ||
-    storedPermission === "denied";
-
-  const isLocationGranted =
-    !isLocationDenied &&
-    ((exam as any)?.location_permission === "granted" ||
-      (exam as any)?.location_shared === true ||
-      storedPermission === "granted" ||
-      Boolean(exam?.traffic_data && Object.keys(exam.traffic_data).length > 0));
-
-  const milestones = useMemo(() => resolveExamMilestones(exam), [exam]);
-
-  const trafficDataItems = useMemo(() => {
-    return buildExamTrafficData(milestones);
-  }, [milestones]);
-
-  const chartData = useMemo(
-    () => ({
-      labels: trafficDataItems.map((item) => item.label),
-      datasets: [
-        {
-          data: trafficDataItems.map((item) => item.duration),
-          borderColor: (ctx: any) => {
-            const { chartArea, ctx: canvasCtx } = ctx.chart;
-            if (!chartArea) return "#3B82F6";
-            const gradient = canvasCtx.createLinearGradient(
-              chartArea.left,
-              0,
-              chartArea.right,
-              0
-            );
-            gradient.addColorStop(0, "#3B82F6");   // Blue at Safe Departure
-            gradient.addColorStop(0.5, "#60A5FA");
-            gradient.addColorStop(1, "#EF4444");   // Red at Gate Closing
-            return gradient;
-          },
-          backgroundColor: (ctx: any) => {
-            const { chartArea, ctx: canvasCtx } = ctx.chart;
-            if (!chartArea) return "rgba(59,130,246,0.1)";
-            const gradient = canvasCtx.createLinearGradient(
-              0,
-              chartArea.top,
-              0,
-              chartArea.bottom
-            );
-            gradient.addColorStop(0, "rgba(59, 130, 246, 0.22)");
-            gradient.addColorStop(0.5, "rgba(96, 165, 250, 0.12)");
-            gradient.addColorStop(1, "rgba(239, 68, 68, 0.02)");
-            return gradient;
-          },
-          fill: true,
-          tension: 0.4,
-          pointRadius: (ctx: any) => {
-            const label = ctx.chart.data.labels?.[ctx.dataIndex];
-            if (
-              label === milestones.safeDepStr ||
-              label === milestones.reportingStr ||
-              label === milestones.gateClosingStr
-            ) {
-              return 8;
-            }
-            return 0;
-          },
-          pointBackgroundColor: (ctx: any) => {
-            const label = ctx.chart.data.labels?.[ctx.dataIndex];
-            if (label === milestones.safeDepStr) return "#3B82F6";
-            if (label === milestones.reportingStr) return "#60A5FA";
-            if (label === milestones.gateClosingStr) return "#EF4444";
-            return "transparent";
-          },
-          pointBorderColor: (ctx: any) => {
-            const label = ctx.chart.data.labels?.[ctx.dataIndex];
-            if (
-              label === milestones.safeDepStr ||
-              label === milestones.reportingStr ||
-              label === milestones.gateClosingStr
-            ) {
-              return "#FFFFFF";
-            }
-            return "transparent";
-          },
-          pointBorderWidth: 3,
-          pointHoverRadius: (ctx: any) => {
-            const label = ctx.chart.data.labels?.[ctx.dataIndex];
-            if (
-              label === milestones.safeDepStr ||
-              label === milestones.reportingStr ||
-              label === milestones.gateClosingStr
-            ) {
-              return 12;
-            }
-            return 0;
-          },
-          borderWidth: 3,
-        },
-      ],
-    }),
-    [trafficDataItems, milestones]
-  );
-
-  const chartOptions = useMemo(
-    () => ({
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: "rgba(15, 23, 42, 0.95)",
-          titleColor: "#F8FAFC",
-          bodyColor: "#CBD5E1",
-          borderColor: "rgba(59, 130, 246, 0.4)",
-          borderWidth: 1,
-          padding: 10,
-          cornerRadius: 8,
-          displayColors: false,
-          callbacks: {
-            title: (items: any) => `Time: ${items[0].label}`,
-            label: (item: any) => {
-              const val = item.formattedValue;
-              const label = item.label;
-              if (label === milestones.safeDepStr) {
-                return `Safe Departure Time (Blue Dot): ${val} mins travel`;
-              }
-              if (label === milestones.reportingStr) {
-                return `🟢 Safe Reporting Time (Green Dot): Target arrival window`;
-              }
-              if (label === milestones.gateClosingStr) {
-                return `🔴 Gate Closing Time (Red Dot): Urgent deadline — Gates close!`;
-              }
-              return `Est. Travel Time: ${val} mins`;
-            },
-          },
+  const chartOptions = useMemo(() => ({
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (context: { formattedValue: string }) => `${context.formattedValue} min travel time`,
         },
       },
-      scales: {
-        x: {
-          grid: { color: "rgba(148,163,184,0.08)" },
-          ticks: {
-            color: "rgba(148,163,184,0.8)",
-            font: { size: 10 },
-            maxRotation: 0,
-            autoSkip: true,
-            maxTicksLimit: 7,
-          },
-        },
-        y: {
-          grid: { color: "rgba(148,163,184,0.08)" },
-          ticks: { color: "rgba(148,163,184,0.8)", font: { size: 10 } },
-          min: 0,
-          suggestedMax: 60,
-          title: {
-            display: true,
-            text: "Travel Time (min)",
-            color: "rgba(148,163,184,0.7)",
-            font: { size: 10 },
-          },
-        },
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { color: chartColors.text, maxRotation: 0, autoSkip: true, maxTicksLimit: 7 },
       },
-    }),
-    [milestones]
-  );
+      y: {
+        beginAtZero: true,
+        grid: { color: chartColors.grid },
+        ticks: { color: chartColors.text },
+        title: { display: true, text: "Travel time (min)", color: chartColors.text },
+      },
+    },
+  }), [chartColors]);
 
   if (loading) {
+    return <Screen><LoadingState message="Loading your saved plan…" /></Screen>;
+  }
+
+  if (error || !exam) {
     return (
-      <Screen className="flex flex-col min-h-screen justify-center">
-        <div className="flex justify-center">
-          <div className="animate-spin h-10 w-10 border-4 border-accent/30 border-t-accent rounded-full" />
-        </div>
+      <Screen>
+        <ErrorState
+          title="Your plan isn't available"
+          message={error || "This exam plan couldn't be found."}
+          illustration={<img src="/design-assets/illustrations/cloud.svg" alt="" />}
+          onRetry={() => setRetryKey((key) => key + 1)}
+          retryLabel="Try again"
+          secondaryAction={
+            <Button variant="secondary" onClick={() => navigate("/home")}>Back to home</Button>
+          }
+        />
       </Screen>
     );
   }
 
-  if (!exam) {
-    return (
-      <Screen className="flex flex-col min-h-screen justify-center">
-        <p className="text-center text-muted">Exam data not found.</p>
-        <button onClick={() => navigate("/home")} className="btn-primary mt-4 mx-auto">
-          Go Home
-        </button>
-      </Screen>
-    );
-  }
-
-  const firstName =
-    (user as User)?.displayName?.split(" ")[0] ||
-    (user as User)?.email?.split("@")[0] ||
-    "Student";
+  const documents = toList(exam.required_documents);
+  const reminders = Array.isArray(exam.reminders) ? exam.reminders : [];
+  const centre = exam.center_name || exam.center || exam.center_address;
+  const hasCentreAddress = Boolean(exam.center_address || exam.center);
+  const gateClosingTime = getGateClosingTime(exam);
+  const travelUnavailableMessage = !exam.reporting_time
+    ? "A reporting time is needed before a departure suggestion can be prepared."
+    : !exam.exam_date
+      ? "An exam date is needed before a departure suggestion can be prepared."
+      : !hasCentreAddress
+        ? `A centre address is needed to estimate the journey. Reporting is ${exam.reporting_time}${gateClosingTime ? ` and the gate closes at ${gateClosingTime}` : ""}.`
+        : "A departure suggestion couldn't be prepared for this plan. Your exam details and checklist are still saved.";
+  const travelSourceLabel = exam.traffic_data_source === "live"
+    ? "Live route estimate"
+    : exam.traffic_data_source === "estimated"
+      ? "Estimated travel times"
+      : "Time-buffer suggestion";
+  const mapsUrl = centre
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(centre)}`
+    : null;
 
   return (
-    <Screen className="flex flex-col min-h-screen justify-center">
-      <div className="flex flex-col items-center text-center animate-fadeInUp">
-        <svg width="72" height="72" viewBox="0 0 72 72" className="mb-6">
-          <circle cx="36" cy="36" r="34" fill="hsl(var(--success) / 0.12)" />
-          <circle cx="36" cy="36" r="28" fill="none" stroke="hsl(var(--success))" strokeWidth="2.5" />
-          <path
-            d="M23 37 L32 46 L49 27"
-            fill="none"
-            stroke="hsl(var(--success))"
-            strokeWidth="4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray="100"
-            strokeDashoffset="100"
-            className="animate-checkmarkDraw"
-          />
-        </svg>
+    <Screen className="examora-success-page">
+      <section className="examora-success-message">
+        <span className="examora-success-check"><Check size={26} strokeWidth={2.5} aria-hidden="true" /></span>
+        <p className="examora-eyebrow">PLAN SAVED</p>
+        <h1>You’re all set, {firstName}.</h1>
+        <p>{exam.exam_title || "Your exam"} is organised — details, documents and reminders are in one place.</p>
+      </section>
 
-        <h1 className="font-display font-semibold text-2xl text-text-primary">
-          Your exam plan is ready!
-        </h1>
-        <p className="text-accent font-medium text-[15px] mt-2">
-          Best of luck for your {exam.exam_title}, {firstName}!
-        </p>
-
-        <div className="mt-4 space-y-1 max-w-xs sm:max-w-sm md:max-w-md">
-          <p className="text-muted text-sm leading-relaxed">
-            We've set {exam.reminders?.length ?? 2} reminders and pinned the centre on Maps.
-          </p>
-          <p className="text-muted text-sm leading-relaxed">
-            We verified {exam.required_documents?.length ?? 3} important instructions so you
-            don't have to.
-          </p>
+      <section className="examora-success-summary" aria-label="Saved plan summary">
+        <div>
+          <strong>{formatExamDate(exam.exam_date, { weekday: "short", day: "numeric", month: "short" })}</strong>
+          <span>Exam date</span>
         </div>
-      </div>
+        <div>
+          <strong>{documents.length}</strong>
+          <span>{documents.length === 1 ? "Document listed" : "Documents listed"}</span>
+        </div>
+        <div>
+          <strong>{reminders.length}</strong>
+          <span>{reminders.length === 1 ? "Reminder saved" : "Reminders saved"}</span>
+        </div>
+      </section>
 
       {exam.safe_departure_time && (
-        <div className="mt-7 rounded-3xl border border-accent/40 bg-accent/5 p-5 animate-fadeInUp">
-          <p className="font-display font-semibold text-text-primary text-[15px]">
-            <span className="inline-flex items-center gap-2">
-              <Rocket className="h-4 w-4 text-accent" aria-hidden="true" />
-              Leave Home by {exam.safe_departure_time} Sharp
-            </span>
-          </p>
-          <p className="text-muted text-xs mt-1">
-            Predicted arrival: {exam.predicted_arrival_time} (with 30 min buffer)
-          </p>
-          <p className="font-display text-3xl text-accent tracking-wider mt-3 tabular-nums">
-            {countdown}
-          </p>
-        </div>
+        <section className="examora-success-travel">
+          <div className="examora-success-travel__heading">
+            <span className="examora-success-travel__icon"><Route size={20} aria-hidden="true" /></span>
+            <div>
+              <p className="examora-eyebrow">{travelSourceLabel}</p>
+              <h2>Suggested departure</h2>
+            </div>
+          </div>
+          <strong className="examora-success-travel__time">{exam.safe_departure_time}</strong>
+          {exam.predicted_arrival_time && (
+            <p>Expected arrival <strong>{exam.predicted_arrival_time}</strong></p>
+          )}
+          {!exam.traffic_data_source && (
+            <p className="examora-success-travel__note">This is a time-buffer suggestion; journey duration data isn’t available.</p>
+          )}
+          {countdown !== "--:--:--" && (
+            <p className="examora-success-travel__countdown">Departure in {countdown}</p>
+          )}
+        </section>
       )}
 
-      <div className="mt-7 glass p-5 animate-fadeInUp">
-        {isLocationGranted ? (
-          <>
-            <p className="text-sm font-medium text-text-primary">
-              Estimated travel time by departure time
-            </p>
-            <div className="flex items-center gap-2 flex-wrap mt-3">
-              <span className="text-[11px] font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/30 flex items-center gap-1.5 shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-blue-500 inline-block animate-pulse"></span>
-                Departure: {milestones.safeDepStr}
-              </span>
-              <span className="text-[11px] font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/30 flex items-center gap-1.5 shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-blue-500 inline-block animate-pulse"></span>
-                Reporting: {milestones.reportingStr}
-              </span>
-              <span className="text-[11px] font-semibold text-rose-400 bg-rose-500/10 px-2.5 py-1 rounded-full border border-rose-500/30 flex items-center gap-1.5 shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-rose-500 inline-block animate-pulse"></span>
-                Gate Closes: {milestones.gateClosingStr}
-              </span>
+      {exam.safe_departure_time && (
+        <section className="examora-success-milestones" aria-label="Exam morning times">
+          <h2>Your morning at a glance</h2>
+          <div>
+            <span><strong>{exam.safe_departure_time}</strong>Leave home</span>
+            {exam.predicted_arrival_time && <span><strong>{exam.predicted_arrival_time}</strong>Expected arrival</span>}
+            {exam.reporting_time && <span><strong>{exam.reporting_time}</strong>Reporting</span>}
+            {gateClosingTime && <span><strong>{gateClosingTime}</strong>Gate closes</span>}
+          </div>
+          {typeof exam.travel_minutes === "number" && (
+            <p>{exam.travel_minutes} min travel time, based on the saved plan.</p>
+          )}
+        </section>
+      )}
+
+      {!exam.safe_departure_time && (
+        <section className="examora-success-travel examora-success-travel--unavailable">
+          <div className="examora-success-travel__heading">
+            <span className="examora-success-travel__icon"><MapPin size={20} aria-hidden="true" /></span>
+            <div>
+              <p className="examora-eyebrow">TRAVEL PLAN</p>
+              <h2>No leaving time yet</h2>
             </div>
-            <div className="h-44 mt-4">
+          </div>
+          <p>{travelUnavailableMessage}</p>
+          {!exam.location_shared && (
+            <p>You can share your location from the full exam plan; sharing is optional.</p>
+          )}
+        </section>
+      )}
+
+      <section className="examora-success-details">
+        <div className="examora-success-details__heading">
+          <span className="examora-success-details__icon"><MapPin size={19} aria-hidden="true" /></span>
+          <div>
+            <h2>Exam centre</h2>
+            <p>{centre || "Centre address not provided"}</p>
+          </div>
+        </div>
+        {mapsUrl && (
+          <a className="examora-inline-link" href={mapsUrl} target="_blank" rel="noopener noreferrer">
+            Open address in Google Maps
+          </a>
+        )}
+      </section>
+
+      <section className="examora-success-traffic" aria-labelledby="traffic-heading">
+        <div className="examora-success-traffic__heading">
+          <h2 id="traffic-heading">Travel times</h2>
+          {exam.traffic_data_source && (
+            <span className={`examora-data-source examora-data-source--${exam.traffic_data_source}`}>
+              {exam.traffic_data_source === "live" ? "Live" : "Estimated"}
+            </span>
+          )}
+        </div>
+        {trafficPoints.length > 0 ? (
+          <>
+            <p>
+              {exam.traffic_data_source === "live"
+                ? "Travel times returned for departure times on your exam day."
+                : "These are estimated travel times, not live traffic readings."}
+            </p>
+            <div className="examora-success-traffic__chart" role="img" aria-label="Travel time by departure time">
               <Line data={chartData} options={chartOptions} />
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted">
-            Travel time estimates unavailable. Share your location when confirming this exam to enable them.
-          </p>
+          <p>Traffic-time data isn't available for this plan. The saved departure suggestion is shown above when provided.</p>
         )}
-      </div>
+      </section>
 
-      <button
-        onClick={() => navigate(`/exam/${exam.id}`)}
-        className="btn-primary w-full mt-7"
-      >
-        View Full Details
-      </button>
+      <p className="examora-success-footnote">
+        {documents.length
+          ? `${documents.length} document ${documents.length === 1 ? "item is" : "items are"} listed in your plan.`
+          : "No document checklist was extracted from this admit card."}
+        {reminders.length === 0 && " No reminders are set."}
+      </p>
+
+      <Button onClick={() => navigate(`/exams/${exam.id}`)}>
+        Open full exam plan <ArrowRight size={17} aria-hidden="true" />
+      </Button>
     </Screen>
   );
 };

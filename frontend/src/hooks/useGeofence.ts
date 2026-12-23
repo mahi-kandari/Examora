@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface GeofenceStatus {
   distanceKm: number | null;
@@ -10,161 +10,160 @@ export interface GeofenceStatus {
   requestGPS: () => void;
 }
 
-// Default target: Bhai Nagahia Singh Memorial Girls College, Ludhiana (30.8257, 75.8456)
-const DEFAULT_TARGET_LAT = 30.8257;
-const DEFAULT_TARGET_LNG = 75.8456;
+function isValidCoordinate(value: number | null | undefined, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+}
 
-/**
- * Haversine formula to calculate distance between two GPS coordinates in kilometers.
- * Applies a 1.28x road curvature factor for realistic highway/city driving distance matching Google Maps.
- */
 export function haversineDistanceKm(
   lat1: number,
   lon1: number,
   lat2: number,
-  lon2: number,
-  useRoadFactor = true
+  lon2: number
 ): number {
-  const R = 6371; // Earth radius in KM
+  const earthRadiusKm = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  const straightDist = R * c;
-
-  // Apply 1.28x road distance factor for driving routes > 3 km
-  const dist = useRoadFactor && straightDist > 3 ? straightDist * 1.28 : straightDist;
-  return Math.round(dist * 10) / 10;
+    Math.sin(dLat / 2) ** 2
+    + Math.cos((lat1 * Math.PI) / 180)
+    * Math.cos((lat2 * Math.PI) / 180)
+    * Math.sin(dLon / 2) ** 2;
+  const distance = earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(distance * 10) / 10;
 }
 
-/**
- * Custom hook to monitor user GPS location relative to a target location (e.g. Test Centre).
- * Triggers notification when student is within targetGeofenceKm (default 2 km).
- */
 export function useGeofence(
   targetLat?: number | null,
   targetLng?: number | null,
-  targetGeofenceKm = 2.0
+  enabled = false,
+  targetGeofenceKm = 2
 ): GeofenceStatus {
-  const activeLat = targetLat && !isNaN(Number(targetLat)) ? Number(targetLat) : DEFAULT_TARGET_LAT;
-  const activeLng = targetLng && !isNaN(Number(targetLng)) ? Number(targetLng) : DEFAULT_TARGET_LNG;
-
+  const targetLatitude = isValidCoordinate(targetLat, -90, 90) ? targetLat : null;
+  const targetLongitude = isValidCoordinate(targetLng, -180, 180) ? targetLng : null;
+  const hasTarget = targetLatitude !== null && targetLongitude !== null;
   const [status, setStatus] = useState<Omit<GeofenceStatus, "requestGPS">>({
     distanceKm: null,
     isWithinGeofence: false,
     proximityMessage: null,
     userCoords: null,
     error: null,
-    isLoading: true,
+    isLoading: false,
   });
+  const hasNotified = useRef(false);
 
-  const updatePosition = useCallback((uLat: number, uLng: number) => {
-    const dist = haversineDistanceKm(uLat, uLng, activeLat, activeLng);
-    const straightDist = haversineDistanceKm(uLat, uLng, activeLat, activeLng, false);
-    const inside = straightDist <= targetGeofenceKm || dist <= targetGeofenceKm;
+  const updatePosition = useCallback((latitude: number, longitude: number) => {
+    if (targetLatitude === null || targetLongitude === null) return;
+    const distanceKm = haversineDistanceKm(latitude, longitude, targetLatitude, targetLongitude);
+    const isWithinGeofence = distanceKm <= targetGeofenceKm;
+    const proximityMessage = isWithinGeofence
+      ? `You are within ${targetGeofenceKm} km of the exam centre.`
+      : `You are ${distanceKm} km from the exam centre.`;
 
-    let msg: string | null = null;
-    if (inside) {
-      msg = `📍 You are ${dist} km from your test centre (Within ${targetGeofenceKm} km zone). Have your admit card and ID ready!`;
-      if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-        try {
-          new Notification("Examora Test Centre Proximity Alert", {
-            body: msg,
-            icon: "/favicon.svg",
-          });
-        } catch {
-          // Ignore notification popup errors
-        }
+    if (isWithinGeofence && !hasNotified.current
+      && typeof Notification !== "undefined" && Notification.permission === "granted") {
+      try {
+        new Notification("Examora centre proximity", {
+          body: proximityMessage,
+          icon: "/favicon.svg",
+        });
+        hasNotified.current = true;
+      } catch (cause) {
+        console.warn("Proximity notification couldn't be shown:", cause);
       }
-    } else {
-      msg = `🚗 You are ${dist} km away from your test centre.`;
+    } else if (!isWithinGeofence) {
+      hasNotified.current = false;
     }
 
     setStatus({
-      distanceKm: dist,
-      isWithinGeofence: inside,
-      proximityMessage: msg,
-      userCoords: { latitude: uLat, longitude: uLng },
+      distanceKm,
+      isWithinGeofence,
+      proximityMessage,
+      userCoords: { latitude, longitude },
       error: null,
       isLoading: false,
     });
-  }, [activeLat, activeLng, targetGeofenceKm]);
+  }, [targetGeofenceKm, targetLatitude, targetLongitude]);
 
-  // Read stored fallback origin if available
-  const tryStoredOrigin = useCallback(() => {
-    try {
-      const stored = localStorage.getItem("examora_user_origin");
-      if (stored) {
-        const [sLat, sLng] = stored.split(",").map(Number);
-        if (!isNaN(sLat) && !isNaN(sLng)) {
-          updatePosition(sLat, sLng);
-          return true;
-        }
-      }
-    } catch (e) {
-      // Ignore localStorage errors
+  const requestGPS = useCallback(() => {
+    if (!hasTarget) {
+      setStatus((current) => ({
+        ...current,
+        error: "Centre coordinates aren't available for this exam.",
+        isLoading: false,
+      }));
+      return;
     }
-    return false;
-  }, [updatePosition]);
-
-  const fetchGPSLocation = useCallback(() => {
-    setStatus((prev) => ({ ...prev, isLoading: true, error: null }));
-
-    if (!("geolocation" in navigator)) {
-      const fallbackWorked = tryStoredOrigin();
-      if (!fallbackWorked) {
-        updatePosition(30.7629, 76.6096);
-      }
+    if (!enabled) {
+      setStatus((current) => ({
+        ...current,
+        error: "Location sharing is off for this plan.",
+        isLoading: false,
+      }));
+      return;
+    }
+    if (!navigator.geolocation) {
+      setStatus((current) => ({
+        ...current,
+        error: "Location isn't supported in this browser.",
+        isLoading: false,
+      }));
       return;
     }
 
-    // Fast initial check with low accuracy
+    setStatus((current) => ({ ...current, isLoading: true, error: null }));
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        updatePosition(pos.coords.latitude, pos.coords.longitude);
+      (position) => updatePosition(position.coords.latitude, position.coords.longitude),
+      (error) => {
+        const message = error.code === error.PERMISSION_DENIED
+          ? "Location access is blocked. You can still use the rest of this plan."
+          : error.code === error.TIMEOUT
+            ? "Location took too long to respond. Try again when ready."
+            : "We couldn't read your location. You can try again.";
+        setStatus((current) => ({ ...current, isLoading: false, error: message }));
       },
-      (err) => {
-        const fallbackWorked = tryStoredOrigin();
-        if (!fallbackWorked) {
-          updatePosition(30.7629, 76.6096);
-        }
-      },
-      { enableHighAccuracy: false, timeout: 5000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
     );
-  }, [tryStoredOrigin, updatePosition]);
+  }, [enabled, hasTarget, updatePosition]);
 
   useEffect(() => {
-    fetchGPSLocation();
+    if (!hasTarget) {
+      setStatus((current) => ({
+        ...current,
+        isLoading: false,
+        error: "Centre coordinates aren't available for this exam.",
+      }));
+      return;
+    }
+    if (!enabled) {
+      setStatus((current) => ({
+        ...current,
+        isLoading: false,
+        error: "Location sharing is off for this plan.",
+      }));
+      return;
+    }
+    if (!navigator.geolocation) {
+      setStatus((current) => ({
+        ...current,
+        isLoading: false,
+        error: "Location isn't supported in this browser.",
+      }));
+      return;
+    }
 
-    if (!("geolocation" in navigator)) return;
-
-    // Continuous watch position
+    requestGPS();
     const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        updatePosition(pos.coords.latitude, pos.coords.longitude);
+      (position) => updatePosition(position.coords.latitude, position.coords.longitude),
+      (error) => {
+        const message = error.code === error.PERMISSION_DENIED
+          ? "Location access is blocked. You can still use the rest of this plan."
+          : "Live location updates are unavailable right now.";
+        setStatus((current) => ({ ...current, error: message }));
       },
-      (err) => {
-        // Silently preserve position on watch error
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 10000,
-      }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
     );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [enabled, hasTarget, requestGPS, updatePosition]);
 
-    return () => {
-      navigator.geolocation.clearWatch(watchId);
-    };
-  }, [fetchGPSLocation, updatePosition]);
-
-  return {
-    ...status,
-    requestGPS: fetchGPSLocation,
-  };
+  return { ...status, requestGPS };
 }

@@ -17,29 +17,27 @@ interface ExamCalendarPayload {
 
 function parseDateTimeIso(dateStr?: string, timeStr?: string): Date | null {
   if (!dateStr) return null;
-  try {
-    const baseDate = new Date(dateStr);
-    if (isNaN(baseDate.getTime())) return null;
+  const baseDate = new Date(dateStr);
+  if (Number.isNaN(baseDate.getTime())) return null;
 
-    if (timeStr) {
-      const clean = timeStr.trim().replace(".", ":");
-      const ampmMatch = clean.match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
-      if (ampmMatch) {
-        let hour = parseInt(ampmMatch[1], 10) % 12;
-        if (ampmMatch[3].toUpperCase() === "PM") hour += 12;
-        baseDate.setHours(hour, parseInt(ampmMatch[2], 10), 0, 0);
-        return baseDate;
-      }
-      const noAmPmMatch = clean.match(/^(\d{1,2}):(\d{2})$/);
-      if (noAmPmMatch) {
-        baseDate.setHours(parseInt(noAmPmMatch[1], 10), parseInt(noAmPmMatch[2], 10), 0, 0);
-        return baseDate;
-      }
+  if (timeStr) {
+    const clean = timeStr.trim().replace(".", ":");
+    const ampmMatch = clean.match(/^(\d{1,2}):(\d{2})\s*([AP]M)$/i);
+    if (ampmMatch) {
+      let hour = parseInt(ampmMatch[1], 10) % 12;
+      if (ampmMatch[3].toUpperCase() === "PM") hour += 12;
+      baseDate.setHours(hour, parseInt(ampmMatch[2], 10), 0, 0);
+      return baseDate;
     }
-    return baseDate;
-  } catch {
+    const noAmPmMatch = clean.match(/^(\d{1,2}):(\d{2})$/);
+    if (noAmPmMatch) {
+      baseDate.setHours(parseInt(noAmPmMatch[1], 10), parseInt(noAmPmMatch[2], 10), 0, 0);
+      return baseDate;
+    }
     return null;
   }
+
+  return baseDate;
 }
 
 function formatToUtcBasic(date: Date): string {
@@ -77,8 +75,9 @@ function buildEventDetails(exam: ExamCalendarPayload): string {
 /**
  * Generates a 1-click Google Calendar web event URL
  */
-export function generateGoogleCalendarUrl(exam: ExamCalendarPayload): string {
-  const startDate = parseDateTimeIso(exam.exam_date, exam.safe_departure_time || exam.reporting_time) || new Date();
+export function generateGoogleCalendarUrl(exam: ExamCalendarPayload): string | null {
+  const startDate = parseDateTimeIso(exam.exam_date, exam.safe_departure_time || exam.reporting_time);
+  if (!startDate) return null;
   const endDate = new Date(startDate.getTime() + 3 * 60 * 60 * 1000); // 3 hour default duration
 
   const title = encodeURIComponent(`Examora: ${exam.exam_title || "Upcoming Exam"}`);
