@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
+import { CircleAlert, MapPin } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { auth, db } from '../services/firebase';
 import { confirmExam } from '../services/exam';
@@ -238,18 +239,18 @@ const Confirm: React.FC = () => {
   const allLowConfidence = lowConfidenceCount === fieldConfig.length;
 
   return (
-    <div className="min-h-screen w-full flex justify-center bg-app-gradient relative">
-      <div className="w-full max-w-sm px-5 pt-8 pb-32">
+    <div className="screen-shell min-h-screen w-full flex justify-center bg-app-gradient relative">
+      <div className="screen-content w-full max-w-sm px-5 pt-8 pb-32">
         <h1 className="font-display font-semibold text-xl text-text-primary leading-snug">
           We've found your exam details.
         </h1>
         <p className="text-muted text-sm mt-1.5 leading-relaxed">
-          Please verify — especially the <span className="text-accent font-medium">amber</span> ones.
+          Please verify — especially the <span className="text-accent font-medium">highlighted</span> ones.
         </p>
 
         {allLowConfidence && (
           <div className="mt-5 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3 flex items-start gap-3 animate-fadeInUp">
-            <span className="text-lg leading-none">⚠️</span>
+            <CircleAlert className="h-5 w-5 shrink-0" aria-hidden="true" />
             <p className="text-sm text-accent leading-relaxed">
               We had trouble reading this document clearly. Please double-check every field below.
             </p>
@@ -258,7 +259,7 @@ const Confirm: React.FC = () => {
 
         <section className="mt-5 rounded-2xl border border-accent/30 bg-accent/5 p-4">
           <div className="flex gap-3">
-            <span className="text-xl" aria-hidden="true">📍</span>
+            <MapPin className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
             <div>
               <h2 className="text-sm font-semibold text-text-primary">Plan your journey</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted">
@@ -301,7 +302,8 @@ const Confirm: React.FC = () => {
                   </label>
                   {isLow && (
                     <span className="text-accent text-xs flex items-center gap-1">
-                      ⚠️ Check this
+                      <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                      Check this
                     </span>
                   )}
                 </div>
@@ -309,7 +311,7 @@ const Confirm: React.FC = () => {
                   type="text"
                   value={values[key] || ''}
                   onChange={e => handleFieldChange(key, e.target.value)}
-                  className="w-full bg-white/90 text-gray-900 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/60"
+                  className="input-field text-sm font-medium"
                   placeholder={key === 'exam_date' ? 'DD-MM-YYYY' : undefined}
                 />
               </div>

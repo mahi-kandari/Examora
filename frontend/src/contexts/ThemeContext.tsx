@@ -15,7 +15,7 @@ const THEME_KEY = "examora_theme";
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
     const saved = localStorage.getItem(THEME_KEY);
-    return saved === "light" ? "light" : "dark"; // Default is dark theme
+    return saved === "dark" ? "dark" : "light";
   });
 
   useEffect(() => {

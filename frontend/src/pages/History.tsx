@@ -14,6 +14,7 @@ import { useAuth } from "../contexts/AuthContext";
 import Screen from "../components/Screen";
 import { User } from "firebase/auth";
 import { TrashIcon } from "@heroicons/react/24/outline";
+import { CalendarDays } from "lucide-react";
 
 // ---------- Types ----------
 interface ExamRecord {
@@ -234,7 +235,9 @@ const History: React.FC = () => {
           Your Exams
         </h1>
         <div className="glass p-8 text-center mt-10 animate-fadeInUp">
-          <div className="text-5xl mb-4">📭</div>
+          <div className="icon-tile mx-auto mb-4 h-16 w-16 rounded-[1.4rem]">
+            <CalendarDays className="h-8 w-8" strokeWidth={1.8} aria-hidden="true" />
+          </div>
           <p className="text-text-primary font-medium mb-2">No exams yet</p>
           <p className="text-muted text-sm mb-6">
             Head to Home to scan your first admit card.

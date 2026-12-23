@@ -12,7 +12,6 @@ import {
   ChevronRight,
   ArrowRight,
   CheckCircle2,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { db } from "../services/firebase";
@@ -203,7 +202,7 @@ const Home: React.FC = () => {
               Your exam schedule is ready to be created.
             </p>
           </div>
-          <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-display font-bold text-white text-xs shrink-0 shadow-lg shadow-blue-500/25">
+          <div className="study-avatar h-10 w-10 sm:h-11 sm:w-11 rounded-2xl font-display font-bold text-xs">
             {initials}
           </div>
         </div>
@@ -212,7 +211,7 @@ const Home: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="card bg-surface border border-stroke p-6 text-center mb-5 rounded-3xl shadow-xl"
+          className="card study-panel study-panel--navy p-6 text-center mb-5 rounded-3xl"
         >
           <img
             src={studyImg}
@@ -233,14 +232,13 @@ const Home: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
+            className="card study-panel study-panel--sky p-4 text-left rounded-3xl transition-all group flex flex-col justify-between"
           >
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
+            <div className="study-icon study-icon--sky mb-3 group-hover:scale-110 transition-transform">
               <QrCode className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm text-text-primary">Scan Admit Card</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Import in seconds</p>
             </div>
           </motion.button>
 
@@ -248,14 +246,13 @@ const Home: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
+            className="card study-panel study-panel--blue p-4 text-left rounded-3xl transition-all group flex flex-col justify-between"
           >
-            <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
+            <div className="study-icon study-icon--blue mb-3 group-hover:scale-110 transition-transform">
               <FileText className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm text-text-primary">Upload Date Sheet</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Auto-create schedule</p>
             </div>
           </motion.button>
         </div>
@@ -281,7 +278,7 @@ const Home: React.FC = () => {
               You're all caught up! No upcoming exams.
             </p>
           </div>
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-display font-bold text-white text-xs shrink-0 shadow-lg shadow-blue-500/25">
+          <div className="study-avatar h-11 w-11 rounded-2xl font-display font-bold text-xs">
             {initials}
           </div>
         </div>
@@ -289,7 +286,7 @@ const Home: React.FC = () => {
         <motion.div
           initial={{ opacity: 0, y: 15 }}
           animate={{ opacity: 1, y: 0 }}
-          className="card bg-surface border border-stroke p-6 text-center mb-5 rounded-3xl shadow-xl"
+          className="card study-panel study-panel--pale p-6 text-center mb-5 rounded-3xl"
         >
           <img
             src={relaxingImg}
@@ -310,14 +307,13 @@ const Home: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
+            className="card study-panel study-panel--sky p-4 text-left rounded-3xl transition-all group flex flex-col justify-between"
           >
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
+            <div className="study-icon study-icon--sky mb-3 group-hover:scale-110 transition-transform">
               <QrCode className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm text-text-primary">Scan Admit Card</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Import in seconds</p>
             </div>
           </motion.button>
 
@@ -325,14 +321,13 @@ const Home: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
+            className="card study-panel study-panel--blue p-4 text-left rounded-3xl transition-all group flex flex-col justify-between"
           >
-            <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
+            <div className="study-icon study-icon--blue mb-3 group-hover:scale-110 transition-transform">
               <FileText className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm text-text-primary">Upload Date Sheet</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Auto-create schedule</p>
             </div>
           </motion.button>
         </div>
@@ -357,7 +352,7 @@ const Home: React.FC = () => {
                       {exam.exam_date ? formatDate(exam.exam_date) : ""}
                     </p>
                   </div>
-                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 shrink-0">
+                  <span className="text-[11px] font-bold text-electric bg-electric/10 px-3 py-1 rounded-full border border-electric/20 shrink-0">
                     Completed
                   </span>
                 </button>
@@ -380,89 +375,108 @@ const Home: React.FC = () => {
 
   return (
     <Screen withNav>
-      {/* 1. HEADER (EverSync Dribbble Style Header) */}
+      {/* Header */}
       <div className="flex items-start justify-between gap-3 mb-6">
         <div className="flex-1 min-w-0">
-          <h1 className="font-display font-extrabold text-xl sm:text-2xl text-text-primary tracking-tight leading-snug">
-            Let's organize your{" "}
-            <span className="inline-flex items-center px-2.5 py-0.5 bg-blue-600 text-white rounded-xl font-bold text-sm sm:text-base shadow-md shadow-blue-500/30 align-middle">
-              {upcoming.length} {upcoming.length === 1 ? "exam" : "exams"}
-            </span>{" "}
-            today!
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-electric mb-1">
+            Your study space
+          </p>
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-text-primary tracking-tight leading-snug">
+            {greeting}, {firstName}
           </h1>
-          <p className="text-muted text-xs mt-1 font-medium">
-            Your exam schedule is looking good.
+          <p className="text-muted text-sm mt-1">
+            {upcoming.length} upcoming {upcoming.length === 1 ? "exam" : "exams"}
           </p>
         </div>
-        <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-display font-bold text-white text-xs shrink-0 shadow-lg shadow-blue-500/25">
+        <div className="study-avatar h-11 w-11 rounded-2xl font-display font-bold text-xs">
           {initials}
         </div>
       </div>
 
-      {/* 2. NEXT EXAM - PRIMARY HERO CARD (EverSync Hero Card Style) */}
+      <section className="exam-rings mb-6" aria-label={`${daysUntilNext} days until your next exam`}>
+        <div className="exam-rings__art" aria-hidden="true">
+          <svg viewBox="0 0 116 116" className="exam-rings__svg">
+            <circle className="exam-rings__track" cx="58" cy="58" r="50" />
+            <circle className="exam-rings__lime" cx="58" cy="58" r="50" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.max(.08, Math.min(1, daysUntilNext / 30)))} />
+            <circle className="exam-rings__track exam-rings__track--inner" cx="58" cy="58" r="39" />
+            <circle className="exam-rings__coral" cx="58" cy="58" r="39" strokeDasharray="245" strokeDashoffset="64" />
+            <circle className="exam-rings__track exam-rings__track--core" cx="58" cy="58" r="28" />
+            <circle className="exam-rings__cyan" cx="58" cy="58" r="28" strokeDasharray="176" strokeDashoffset="42" />
+          </svg>
+          <div className="exam-rings__center"><strong>{daysUntilNext}</strong><span>DAYS</span></div>
+        </div>
+        <div className="exam-rings__copy">
+          <p className="exam-rings__eyebrow">NEXT UP · {relativeNextTag}</p>
+          <h2>Make the day feel simple.</h2>
+          <p>Your admit card, departure and arrival plan, all in one place.</p>
+          <div className="exam-rings__legend">
+            <span><i className="is-lime" />Exam date</span><span><i className="is-coral" />Reporting</span><span><i className="is-cyan" />Departure</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Next exam */}
       <motion.div
         initial={{ opacity: 0, y: 15 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden card bg-surface border border-blue-500/20 dark:border-blue-500/30 p-5 mb-6 rounded-3xl shadow-xl"
+        className="home-next-card relative overflow-hidden card study-panel study-panel--blue p-5 sm:p-6 mb-6 rounded-3xl"
       >
-        {/* Top Tag & Badge */}
-        <div className="flex items-center justify-between mb-3">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#2563EB] dark:text-blue-400 bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20 tracking-wider">
-            <Zap className="w-3 h-3 fill-current" />
-            {relativeNextTag} • NEXT EXAM
-          </span>
-          <span className="text-xs text-muted font-bold font-mono">
-            {formatDate(nextExam.exam_date!)}
-          </span>
-        </div>
-
-        {/* Title */}
-        <h2 className="font-display font-extrabold text-lg text-text-primary leading-snug mb-3.5">
-          {nextExam.exam_title || "Upcoming Exam"}
-        </h2>
-
-        {/* Info Grid */}
-        <div className="flex items-center gap-3 flex-wrap mb-4">
-          {nextExam.reporting_time && (
-            <div className="inline-flex items-center gap-1.5 text-xs text-text-primary font-medium bg-surface border border-stroke px-3 py-1.5 rounded-xl shadow-xs">
-              <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>Reporting: <strong className="font-bold">{nextExam.reporting_time}</strong></span>
-            </div>
-          )}
-
-          <div className="inline-flex items-center gap-1.5 text-xs text-muted font-medium bg-surface border border-stroke px-3 py-1.5 rounded-xl shadow-xs truncate max-w-full">
-            <MapPin className="h-3.5 w-3.5 text-red-500 shrink-0" />
-            <span className="truncate">{getCenterName(nextExam)}</span>
+        <div className="min-w-0">
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold text-electric bg-white/70 dark:bg-white/10 px-3 py-1.5 rounded-full tracking-wider">
+              <Zap className="w-3 h-3 fill-current" />
+              {relativeNextTag}
+            </span>
+            <span className="text-xs text-muted font-bold">
+              {formatDate(nextExam.exam_date!)}
+            </span>
           </div>
+          <h2 className="font-display font-extrabold text-xl sm:text-2xl text-text-primary leading-tight mb-4">
+            {nextExam.exam_title || "Upcoming Exam"}
+          </h2>
+
+          <div className="flex items-center gap-2 flex-wrap mb-5">
+            {nextExam.reporting_time && (
+              <div className="inline-flex items-center gap-2 text-xs text-text-primary font-semibold bg-white/75 dark:bg-white/10 px-3 py-2 rounded-xl">
+                <Clock className="h-4 w-4 text-electric shrink-0" />
+                <span>Reports {nextExam.reporting_time}</span>
+              </div>
+            )}
+
+            <div className="inline-flex items-center gap-2 text-xs text-text-primary font-medium bg-white/75 dark:bg-white/10 px-3 py-2 rounded-xl truncate max-w-full">
+              <MapPin className="h-4 w-4 text-accent shrink-0" />
+              <span className="truncate">{getCenterName(nextExam)}</span>
+            </div>
+          </div>
+
+          <motion.button
+            whileHover={{ scale: 1.01 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => navigate(`/exam/${nextExam.id}`)}
+            className="btn-primary w-full !px-5 !py-3 flex items-center justify-between text-sm"
+          >
+            <span>View exam plan</span>
+            <span className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+              <ArrowRight className="h-4 w-4 text-white" />
+            </span>
+          </motion.button>
         </div>
 
-        {/* Integrated Countdown Box (EverSync Pill Display) */}
         {urgentCountdown && (
-          <div className="bg-slate-900 text-white dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-700 flex items-center justify-between gap-2 mb-4 shadow-inner">
-            <div>
-              <p className="text-[10px] uppercase font-extrabold text-slate-400 tracking-wider">
-                Time Until Departure
-              </p>
-              <p className="font-mono text-xl font-extrabold text-blue-400 tracking-wider">
-                {urgentCountdown}
+          <div className="countdown-card study-panel--navy">
+            <div className="flex items-center gap-2 text-navy mb-3">
+              <Clock className="h-4 w-4" />
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em]">
+                Departure countdown
               </p>
             </div>
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500 animate-ping shrink-0" />
+            <p className="countdown-card__value">{urgentCountdown}</p>
+            <div className="mt-4 flex items-center gap-2 text-xs text-muted">
+              <span className="h-2 w-2 rounded-full bg-accent" />
+              Leave by {nextExam.safe_departure_time || nextExam.reporting_time}
+            </div>
           </div>
         )}
-
-        {/* Primary Hero CTA Pill Button */}
-        <motion.button
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => navigate(`/exam/${nextExam.id}`)}
-          className="w-full bg-[#FF5A43] hover:bg-[#FF6B57] text-white font-bold text-xs py-3.5 px-5 rounded-full shadow-lg shadow-[#FF5A43]/30 transition-all flex items-center justify-between cursor-pointer"
-        >
-          <span>View Exam Logistics</span>
-          <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-            <ArrowRight className="h-4 w-4 text-white" />
-          </div>
-        </motion.button>
       </motion.div>
 
       {/* 3. QUICK ACTIONS (EverSync Style 2-Column Action Cards) */}
@@ -475,14 +489,13 @@ const Home: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between cursor-pointer"
+            className="card study-panel study-panel--sky p-4 text-left rounded-3xl transition-all group flex flex-col justify-between cursor-pointer"
           >
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
+            <div className="study-icon study-icon--sky mb-3 group-hover:scale-110 transition-transform">
               <QrCode className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm text-text-primary">Scan Admit Card</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Import in seconds</p>
             </div>
           </motion.button>
 
@@ -490,31 +503,28 @@ const Home: React.FC = () => {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between cursor-pointer"
+            className="card study-panel study-panel--blue p-4 text-left rounded-3xl transition-all group flex flex-col justify-between cursor-pointer"
           >
-            <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
+            <div className="study-icon study-icon--blue mb-3 group-hover:scale-110 transition-transform">
               <FileText className="w-5 h-5" />
             </div>
             <div>
               <p className="font-display font-bold text-sm text-text-primary">Upload Date Sheet</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Auto-create schedule</p>
             </div>
           </motion.button>
         </div>
       </div>
 
-      {/* 4. YOUR EXAMS SECTION (Excludes Next Exam - ZERO DUPLICATES!) */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-extrabold text-muted uppercase tracking-wider">
-            Your Exams
-          </p>
-          <span className="text-xs text-muted font-bold bg-surface border border-stroke px-2.5 py-0.5 rounded-full">
-            {upcoming.length} total ({otherUpcoming.length} upcoming)
-          </span>
-        </div>
-
-        {otherUpcoming.length > 0 ? (
+      {otherUpcoming.length > 0 && (
+        <div className="mb-6">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-xs font-extrabold text-muted uppercase tracking-wider">
+              More exams
+            </p>
+            <span className="text-xs text-muted font-bold bg-surface border border-stroke px-2.5 py-0.5 rounded-full">
+              {otherUpcoming.length}
+            </span>
+          </div>
           <div className="space-y-4">
             {Array.from(groupedOtherExams.entries()).map(([label, examGroup]) => (
               <div key={label} className="space-y-2.5">
@@ -528,10 +538,10 @@ const Home: React.FC = () => {
                       whileHover={{ scale: 1.01 }}
                       whileTap={{ scale: 0.99 }}
                       onClick={() => navigate(`/exam/${exam.id}`)}
-                      className="w-full text-left card bg-surface border border-stroke p-4 rounded-3xl hover:border-blue-500/40 transition-all flex items-center justify-between shadow-md group cursor-pointer"
+                      className="w-full text-left card study-panel study-panel--navy p-4 rounded-3xl hover:border-blue-500/40 transition-all flex items-center justify-between group cursor-pointer"
                     >
                       <div className="flex items-center gap-3.5 min-w-0 flex-1 pr-2">
-                        <div className="h-10 w-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                        <div className="study-icon study-icon--navy">
                           <Calendar className="w-5 h-5" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -548,12 +558,12 @@ const Home: React.FC = () => {
                             )}
                           </div>
                           <p className="text-xs text-muted truncate mt-0.5 flex items-center gap-1 font-medium">
-                            <MapPin className="w-3 h-3 text-red-500 shrink-0" />
+                            <MapPin className="w-3 h-3 text-accent shrink-0" />
                             <span className="truncate">{getCenterName(exam)}</span>
                           </p>
                         </div>
                       </div>
-                      <div className="h-8 w-8 rounded-full bg-stroke/30 dark:bg-white/10 flex items-center justify-center group-hover:bg-[#FF5A43] group-hover:text-white transition-all shrink-0">
+                      <div className="h-8 w-8 rounded-full bg-stroke/30 dark:bg-white/10 flex items-center justify-center group-hover:bg-accent group-hover:text-white transition-all shrink-0">
                         <ChevronRight className="h-4 w-4" />
                       </div>
                     </motion.button>
@@ -562,12 +572,8 @@ const Home: React.FC = () => {
               </div>
             ))}
           </div>
-        ) : (
-          <div className="card bg-surface border border-stroke p-4 rounded-3xl text-center text-xs text-muted font-medium">
-            No additional upcoming exams scheduled.
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* 5. RECENTLY COMPLETED EXAMS */}
       {completed.length > 0 && (
@@ -580,10 +586,10 @@ const Home: React.FC = () => {
               <button
                 key={exam.id}
                 onClick={() => navigate(`/exam/${exam.id}`)}
-                className="w-full text-left card bg-surface border border-stroke p-3.5 rounded-2xl hover:border-blue-500/40 transition-all flex items-center justify-between cursor-pointer"
+                className="w-full text-left card study-panel study-panel--pale p-3.5 rounded-2xl hover:border-blue-500/40 transition-all flex items-center justify-between cursor-pointer"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1 pr-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-electric shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="font-bold text-xs text-text-primary truncate">
                       {exam.exam_title || "Completed Exam"}
@@ -593,7 +599,7 @@ const Home: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 shrink-0">
+                <span className="text-[10px] font-extrabold text-electric bg-electric/10 px-2.5 py-0.5 rounded-full border border-electric/20 shrink-0">
                   Completed
                 </span>
               </button>

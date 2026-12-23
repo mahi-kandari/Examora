@@ -3,6 +3,8 @@ import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import examoraLogo from './assets/examora-logo.png';
+import './styles/brand-screens.css';
 
 const Splash = lazy(() => import('./pages/Splash'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
@@ -18,8 +20,9 @@ const Profile = lazy(() => import('./pages/Profile'));
 
 function LoadingScreen() {
 	return (
-		<div className="flex min-h-screen items-center justify-center bg-app-gradient">
-			<div className="h-12 w-12 animate-spin rounded-full border-4 border-white/15 border-t-accent" />
+		<div className="examora-suspense" role="status" aria-label="Loading Examora">
+			<img className="examora-brand-mark" src={examoraLogo} alt="" />
+			<span className="examora-suspense__dots" aria-hidden="true"><i /><i /><i /></span>
 		</div>
 	);
 }

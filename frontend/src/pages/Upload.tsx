@@ -1,6 +1,7 @@
 import React, { useRef, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { doc, onSnapshot } from "firebase/firestore";
+import { CircleAlert, FileUp } from "lucide-react";
 import { uploadFile } from "../services/exam";
 import { db } from "../services/firebase";
 import Screen from "../components/Screen";
@@ -85,9 +86,11 @@ const Upload: React.FC = () => {
     } catch (err: any) {
       setStatus("error");
       setErrorMessage(
-        err?.message === "Network Error" || !navigator.onLine
+        !navigator.onLine
           ? "No internet connection, please try again."
-          : "We couldn't read this document. Please make sure it is a clear photo or PDF."
+          : err?.message === "Network Error"
+            ? "Couldn't connect to the upload service. Please try again."
+            : "We couldn't read this document. Please make sure it is a clear photo or PDF."
       );
     }
   };
@@ -122,7 +125,9 @@ const Upload: React.FC = () => {
       {status !== "error" && (
         <div className="glass p-7 animate-scaleIn">
           <div className="text-center mb-6">
-            <div className="text-5xl mb-4">📸</div>
+            <div className="study-icon mx-auto mb-4 h-14 w-14 rounded-2xl">
+              <FileUp className="h-7 w-7" aria-hidden="true" />
+            </div>
             <h1 className="font-display font-semibold text-xl text-text-primary">
               Scan Admit Card
             </h1>
@@ -141,10 +146,13 @@ const Upload: React.FC = () => {
               className={`rounded-2xl border-2 border-dashed px-6 py-12 text-center cursor-pointer transition-all duration-300 ${dragActive ? "border-accent bg-accent/5" : "border-accent/40"
                 }`}
             >
-              <div className="text-3xl mb-3">⬆️</div>
-              <p className="text-text-primary text-sm font-medium">
+                <div className="icon-tile mx-auto mb-4 h-16 w-16 rounded-[1.4rem]">
+                  <FileUp className="h-7 w-7" strokeWidth={1.8} aria-hidden="true" />
+                </div>
+                <p className="text-text-primary text-base font-semibold">
                 Tap to scan or drag & drop
               </p>
+                <p className="mt-1 text-xs text-muted">PDF or image · up to 10 MB</p>
               <input
                 ref={inputRef}
                 type="file"
@@ -176,7 +184,9 @@ const Upload: React.FC = () => {
 
       {status === "error" && (
         <div className="glass p-7 text-center animate-scaleIn">
-          <div className="text-5xl mb-4">⚠️</div>
+          <div className="icon-tile mx-auto mb-4 h-16 w-16 rounded-[1.4rem] bg-danger/10 text-danger">
+            <CircleAlert className="h-8 w-8" strokeWidth={1.8} aria-hidden="true" />
+          </div>
           <h2 className="font-display font-semibold text-lg text-text-primary mb-2">
             Upload failed
           </h2>

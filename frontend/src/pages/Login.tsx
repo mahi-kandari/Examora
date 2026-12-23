@@ -1,7 +1,9 @@
 import React, { useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../contexts/AuthContext";      // ← real Firebase auth
-import Screen from "../components/Screen";               // keep as is (must exist)
+import { useAuth } from "../contexts/AuthContext";
+import examoraLogo from "../assets/examora-logo.png";
+import "../styles/brand-screens.css";
 
 type Mode = "signin" | "signup";
 
@@ -14,12 +16,12 @@ const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [shake, setShake] = useState(false);
-
-const { loginWithEmail, signupWithEmail, loginWithGoogle } = useAuth() as {
-  loginWithEmail: (email: string, password: string) => Promise<void>;
-  signupWithEmail: (name: string, email: string, password: string) => Promise<void>;
-  loginWithGoogle: () => Promise<void>;
-};  const navigate = useNavigate();
+  const { loginWithEmail, signupWithEmail, loginWithGoogle } = useAuth() as {
+    loginWithEmail: (email: string, password: string) => Promise<void>;
+    signupWithEmail: (name: string, email: string, password: string) => Promise<void>;
+    loginWithGoogle: () => Promise<void>;
+  };
+  const navigate = useNavigate();
 
   const triggerError = (message: string) => {
     setError(message);
@@ -27,10 +29,9 @@ const { loginWithEmail, signupWithEmail, loginWithGoogle } = useAuth() as {
     setTimeout(() => setShake(false), 400);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError(null);
-
     if (!email || !password || (mode === "signup" && !name)) {
       triggerError("Please fill in all fields to continue.");
       return;
@@ -38,11 +39,8 @@ const { loginWithEmail, signupWithEmail, loginWithGoogle } = useAuth() as {
 
     setLoading(true);
     try {
-      if (mode === "signin") {
-        await loginWithEmail(email, password);
-      } else {
-        await signupWithEmail(name, email, password);
-      }
+      if (mode === "signin") await loginWithEmail(email, password);
+      else await signupWithEmail(name, email, password);
       navigate("/permissions");
     } catch (err: any) {
       triggerError(err?.message || "Something went wrong. Please try again.");
@@ -52,135 +50,125 @@ const { loginWithEmail, signupWithEmail, loginWithGoogle } = useAuth() as {
   };
 
   const handleGoogle = async () => {
+    setError(null);
     setLoading(true);
     try {
       await loginWithGoogle();
       navigate("/permissions");
     } catch (err: any) {
-      triggerError(err?.message || "Google sign‑in failed.");
+      triggerError(err?.message || "Google sign-in failed.");
     } finally {
       setLoading(false);
     }
   };
 
+  const changeMode = (nextMode: Mode) => {
+    setMode(nextMode);
+    setError(null);
+  };
+
   return (
-    <Screen className="flex items-center min-h-screen">
-      <div className={`w-full glass p-7 ${shake ? "animate-shake" : "animate-scaleIn"}`}>
-        <div className="text-center mb-7">
-          <h1 className="font-display font-semibold text-2xl text-text-primary">
-            Examora
+    <main className={`examora-auth${shake ? " is-shaking" : ""}`}>
+      <div className="examora-auth__glow examora-auth__glow--one" aria-hidden="true" />
+      <div className="examora-auth__glow examora-auth__glow--two" aria-hidden="true" />
+
+      <section className="examora-auth__content" aria-labelledby="auth-title">
+        <header className="examora-auth__intro">
+          <img className="examora-brand-mark" src={examoraLogo} alt="Examora logo" />
+          <p className="examora-auth__eyebrow">YOUR EXAM DAY, IN ORDER</p>
+          <h1 id="auth-title" className="examora-auth__title">
+            {mode === "signin" ? "Welcome back." : "Start with a clear plan."}
           </h1>
-          <p className="text-muted text-sm mt-1.5">
-            Your exam logistics, simplified.
+          <p className="examora-auth__subtitle">
+            {mode === "signin"
+              ? "Your exam logistics, simplified."
+              : "Keep every exam detail in one calm place."}
           </p>
-        </div>
+        </header>
 
-        <div className="flex bg-stroke/10 rounded-2xl p-1 mb-6">
+        <div className="examora-auth__switch" role="tablist" aria-label="Account access">
           <button
-            onClick={() => setMode("signin")}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${
-              mode === "signin"
-                ? "bg-accent/20 text-accent"
-                : "text-muted"
-            }`}
+            type="button"
+            role="tab"
+            aria-selected={mode === "signin"}
+            className={mode === "signin" ? "is-selected" : ""}
+            onClick={() => changeMode("signin")}
           >
-            Sign In
+            Sign in
           </button>
           <button
-            onClick={() => setMode("signup")}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 ${
-              mode === "signup"
-                ? "bg-accent/20 text-accent"
-                : "text-muted"
-            }`}
+            type="button"
+            role="tab"
+            aria-selected={mode === "signup"}
+            className={mode === "signup" ? "is-selected" : ""}
+            onClick={() => changeMode("signup")}
           >
-            Sign Up
+            Create account
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form className="examora-auth__form" onSubmit={handleSubmit} noValidate>
           {mode === "signup" && (
-            <input
-              type="text"
-              placeholder="Full name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="input-field"
-              autoComplete="name"
-            />
+            <label className="examora-auth__field">
+              <span>Full name</span>
+              <input
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Your name"
+              />
+            </label>
           )}
-          <input
-            type="email"
-            placeholder="Email address"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="input-field"
-            autoComplete="email"
-          />
-          <div className="relative">
+
+          <label className="examora-auth__field">
+            <span>Email address</span>
+            <input
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@example.com"
+            />
+          </label>
+
+          <label className="examora-auth__field examora-auth__field--password">
+            <span>Password</span>
             <input
               type={showPassword ? "text" : "password"}
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-field pr-12"
               autoComplete={mode === "signin" ? "current-password" : "new-password"}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="At least 6 characters"
             />
-            <button
-              type="button"
-              onClick={() => setShowPassword((s) => !s)}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-muted text-xs font-medium hover:text-accent transition-colors"
-            >
+            <button type="button" onClick={() => setShowPassword((visible) => !visible)}>
               {showPassword ? "Hide" : "Show"}
             </button>
-          </div>
+          </label>
 
-          {error && (
-            <p className="text-danger text-sm px-1">{error}</p>
-          )}
+          {error && <p className="examora-auth__error" role="alert">{error}</p>}
 
-          <button type="submit" disabled={loading} className="btn-primary w-full mt-2">
-            {loading ? "Please wait…" : mode === "signin" ? "Sign In" : "Create account"}
+          <button className="examora-auth__submit" type="submit" disabled={loading}>
+            <span>{loading ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}</span>
+            {!loading && <ArrowRight aria-hidden="true" />}
           </button>
         </form>
 
-        <div className="flex items-center gap-3 my-6">
-          <div className="h-px flex-1 bg-stroke/20" />
-          <span className="text-xs text-muted">or</span>
-          <div className="h-px flex-1 bg-stroke/20" />
-        </div>
+        <div className="examora-auth__divider"><span>or</span></div>
 
-        <button
-          onClick={handleGoogle}
-          disabled={loading}
-          className="btn-ghost w-full flex items-center justify-center gap-3"
-        >
-          <svg width="18" height="18" viewBox="0 0 18 18">
-            <path
-              fill="#EA4335"
-              d="M9 3.6c1.3 0 2.5.45 3.4 1.34l2.55-2.55C13.44.9 11.37 0 9 0 5.48 0 2.44 2.02.96 4.96l2.98 2.31C4.6 5.1 6.62 3.6 9 3.6Z"
-            />
-            <path
-              fill="#4285F4"
-              d="M17.64 9.2c0-.63-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.88 2.7-6.62Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M3.94 10.73A5.4 5.4 0 0 1 3.66 9c0-.6.1-1.19.28-1.73V4.99H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.02l2.98-2.29Z"
-            />
-            <path
-              fill="#34A853"
-              d="M9 18c2.37 0 4.36-.78 5.82-2.12l-2.9-2.26c-.8.55-1.84.87-2.92.87-2.38 0-4.4-1.5-5.06-3.67L.96 13.02C2.44 15.98 5.48 18 9 18Z"
-            />
+        <button className="examora-auth__google" type="button" onClick={handleGoogle} disabled={loading}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 18 18">
+            <path fill="#EA4335" d="M9 3.6c1.3 0 2.5.45 3.4 1.34l2.55-2.55C13.44.9 11.37 0 9 0 5.48 0 2.44 2.02.96 4.96l2.98 2.31C4.6 5.1 6.62 3.6 9 3.6Z" />
+            <path fill="#4285F4" d="M17.64 9.2c0-.63-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.88 2.7-6.62Z" />
+            <path fill="#FBBC05" d="M3.94 10.73A5.4 5.4 0 0 1 3.66 9c0-.6.1-1.19.28-1.73V4.99H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.02l2.98-2.29Z" />
+            <path fill="#34A853" d="M9 18c2.37 0 4.36-.78 5.82-2.12l-2.9-2.26c-.8.55-1.84.87-2.92.87-2.38 0-4.4-1.5-5.06-3.67L.96 13.02C2.44 15.98 5.48 18 9 18Z" />
           </svg>
-          <span className="text-sm">Continue with Google</span>
+          <span>Continue with Google</span>
         </button>
 
-        <p className="text-center text-xs text-muted mt-6 leading-relaxed">
-          By continuing, you agree to our Terms and Privacy Policy.
-        </p>
-      </div>
-    </Screen>
+        <p className="examora-auth__legal">By continuing, you agree to our Terms and Privacy Policy.</p>
+      </section>
+    </main>
   );
 };
 

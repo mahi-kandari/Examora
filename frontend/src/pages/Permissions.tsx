@@ -1,24 +1,28 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { BellRing, MapPin, type LucideIcon } from "lucide-react";
 import Screen from "../components/Screen";
 
 const STORED_ORIGIN_KEY = "examora_user_origin";
 const STORED_LOCATION_PERMISSION_KEY = "examora_location_permission";
 
 interface PermissionStep {
-  icon: string;
+  icon: LucideIcon;
+  tone: "coral" | "blue";
   heading: string;
   body: string;
 }
 
 const steps: PermissionStep[] = [
   {
-    icon: "🔔",
+    icon: BellRing,
+    tone: "coral",
     heading: "Turn on notifications",
     body: "Get gentle nudges before deadlines, departure times, and document checklists — timed just right.",
   },
   {
-    icon: "📍",
+    icon: MapPin,
+    tone: "blue",
     heading: "Share your location",
     body: "We'll estimate travel time to your test centre and tell you exactly when to leave.",
   },
@@ -28,6 +32,10 @@ const Permissions: React.FC = () => {
   const [index, setIndex] = useState(0);
   const navigate = useNavigate();
   const step = steps[index];
+  const StepIcon = step.icon;
+  const iconTone = step.tone === "coral"
+    ? "text-accent bg-accent/10 border-accent/15"
+    : "text-electric bg-electric/10 border-electric/15";
 
   const advance = () => {
     if (index === steps.length - 1) {
@@ -84,8 +92,13 @@ const Permissions: React.FC = () => {
   return (
     <Screen className="flex items-center min-h-screen">
       <div key={index} className="w-full glass p-8 text-center animate-scaleIn">
-        <div className="text-6xl mb-6 select-none">{step.icon}</div>
-        <h2 className="font-display font-semibold text-xl text-text-primary mb-3">
+        <div className={`mx-auto mb-6 grid h-20 w-20 place-items-center rounded-[1.75rem] border ${iconTone}`}>
+          <StepIcon className="h-9 w-9" strokeWidth={1.8} aria-hidden="true" />
+        </div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted mb-2">
+          Personalise your plan
+        </p>
+        <h2 className="font-display font-semibold text-2xl tracking-tight text-text-primary mb-3">
           {step.heading}
         </h2>
         <p className="text-muted text-[15px] leading-relaxed mb-8">

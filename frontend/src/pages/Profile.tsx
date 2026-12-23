@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Moon } from "lucide-react";
 import { User } from "firebase/auth";
 import { collection, query, where, getDocs, doc, getDoc, setDoc } from "firebase/firestore";
 import { useAuth } from "../contexts/AuthContext";
-import { useTheme } from "../contexts/ThemeContext";
 import { db } from "../services/firebase";
 import Screen from "../components/Screen";
 
@@ -13,7 +13,6 @@ const Profile: React.FC = () => {
     user: User | null;
     logout: () => Promise<void>;
   };
-  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
   // Local preferences (could later be stored in Firestore)
@@ -183,32 +182,11 @@ const Profile: React.FC = () => {
       </div>
 
       {/* Appearance / Theme option */}
-      <div className="card mt-4 animate-fadeInUp">
-        <p className="text-text-primary text-sm font-medium mb-1">
-          Appearance
-        </p>
-        <p className="text-muted text-xs mb-4">
-          Choose between dark mode and light mode
-        </p>
-        <div className="flex bg-stroke/15 rounded-2xl p-1">
-          <button
-            onClick={() => setTheme("dark")}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${theme === "dark"
-                ? "bg-accent/20 text-accent font-semibold shadow-sm"
-                : "text-muted hover:text-text-primary"
-              }`}
-          >
-            <span>🌙</span> Dark Mode
-          </button>
-          <button
-            onClick={() => setTheme("light")}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-medium transition-all duration-300 flex items-center justify-center gap-2 ${theme === "light"
-                ? "bg-accent/20 text-accent font-semibold shadow-sm"
-                : "text-muted hover:text-text-primary"
-              }`}
-          >
-            <span>☀️</span> Light Mode
-          </button>
+      <div className="card mt-4 flex items-center gap-3 animate-fadeInUp">
+        <div className="study-icon"><Moon className="h-4 w-4" aria-hidden="true" /></div>
+        <div>
+          <p className="text-text-primary text-sm font-medium">Appearance</p>
+          <p className="text-muted text-xs mt-0.5">OLED dark · always on</p>
         </div>
       </div>
 

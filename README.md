@@ -43,6 +43,10 @@ FIREBASE_CREDENTIALS=/path/to/service-account.json
 # Background notification & reminder scheduler interval in minutes
 SCHEDULER_INTERVAL_MINUTES=15
 
+# Comma-separated frontend origins allowed by the backend (scheme + host, no path)
+# Defaults to the local Vite origins when unset; localhost/127.0.0.1 dev ports are allowed
+CORS_ORIGINS=https://your-frontend.example.com
+
 # (Optional) Google Maps API key for live traffic-aware travel estimates
 GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
 
@@ -61,6 +65,10 @@ VITE_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 VITE_FIREBASE_APP_ID=your_app_id
 ```
+
+Set `CORS_ORIGINS` in the backend deployment to the exact origin(s) serving the
+frontend. Include the scheme (for example, `https://`) and separate multiple
+origins with commas.
 
 ---
 

@@ -5,6 +5,7 @@ import { User } from "firebase/auth";
 import { useAuth } from "../contexts/AuthContext";
 import { db } from "../services/firebase";
 import Screen from "../components/Screen";
+import { Rocket } from "lucide-react";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -206,7 +207,7 @@ const Success: React.FC = () => {
               0
             );
             gradient.addColorStop(0, "#3B82F6");   // Blue at Safe Departure
-            gradient.addColorStop(0.5, "#22C55E"); // Green at Reporting Time
+            gradient.addColorStop(0.5, "#60A5FA");
             gradient.addColorStop(1, "#EF4444");   // Red at Gate Closing
             return gradient;
           },
@@ -220,7 +221,7 @@ const Success: React.FC = () => {
               chartArea.bottom
             );
             gradient.addColorStop(0, "rgba(59, 130, 246, 0.22)");
-            gradient.addColorStop(0.5, "rgba(34, 197, 94, 0.12)");
+            gradient.addColorStop(0.5, "rgba(96, 165, 250, 0.12)");
             gradient.addColorStop(1, "rgba(239, 68, 68, 0.02)");
             return gradient;
           },
@@ -240,7 +241,7 @@ const Success: React.FC = () => {
           pointBackgroundColor: (ctx: any) => {
             const label = ctx.chart.data.labels?.[ctx.dataIndex];
             if (label === milestones.safeDepStr) return "#3B82F6";
-            if (label === milestones.reportingStr) return "#22C55E";
+            if (label === milestones.reportingStr) return "#60A5FA";
             if (label === milestones.gateClosingStr) return "#EF4444";
             return "transparent";
           },
@@ -295,7 +296,7 @@ const Success: React.FC = () => {
               const val = item.formattedValue;
               const label = item.label;
               if (label === milestones.safeDepStr) {
-                return `🚀 Safe Departure Time (Blue Dot): ${val} mins travel`;
+                return `Safe Departure Time (Blue Dot): ${val} mins travel`;
               }
               if (label === milestones.reportingStr) {
                 return `🟢 Safe Reporting Time (Green Dot): Target arrival window`;
@@ -402,7 +403,10 @@ const Success: React.FC = () => {
       {exam.safe_departure_time && (
         <div className="mt-7 rounded-3xl border border-accent/40 bg-accent/5 p-5 animate-fadeInUp">
           <p className="font-display font-semibold text-text-primary text-[15px]">
-            🚀 Leave Home by {exam.safe_departure_time} Sharp
+            <span className="inline-flex items-center gap-2">
+              <Rocket className="h-4 w-4 text-accent" aria-hidden="true" />
+              Leave Home by {exam.safe_departure_time} Sharp
+            </span>
           </p>
           <p className="text-muted text-xs mt-1">
             Predicted arrival: {exam.predicted_arrival_time} (with 30 min buffer)
@@ -424,8 +428,8 @@ const Success: React.FC = () => {
                 <span className="w-2 h-2 rounded-full bg-blue-500 inline-block animate-pulse"></span>
                 Departure: {milestones.safeDepStr}
               </span>
-              <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30 flex items-center gap-1.5 shadow-sm">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+              <span className="text-[11px] font-semibold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-full border border-blue-500/30 flex items-center gap-1.5 shadow-sm">
+                <span className="w-2 h-2 rounded-full bg-blue-500 inline-block animate-pulse"></span>
                 Reporting: {milestones.reportingStr}
               </span>
               <span className="text-[11px] font-semibold text-rose-400 bg-rose-500/10 px-2.5 py-1 rounded-full border border-rose-500/30 flex items-center gap-1.5 shadow-sm">

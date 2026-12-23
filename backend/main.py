@@ -148,14 +148,20 @@ def stop_scheduler() -> None:
         scheduler.shutdown()
         logger.info("Scheduler stopped")
 
-origins = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-]
+def _get_cors_origins() -> list[str]:
+    """Return configured browser origins, defaulting to the local Vite origins."""
+    default_origins = "http://localhost:5173,http://127.0.0.1:5173"
+    configured_origins = os.getenv("CORS_ORIGINS", default_origins)
+    return [
+        origin.strip().rstrip("/")
+        for origin in configured_origins.split(",")
+        if origin.strip()
+    ]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=_get_cors_origins(),
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -17,7 +17,7 @@ import { useCountdown } from "../hooks/useCountdown";
 import { useGeofence } from "../hooks/useGeofence";
 import { generateGoogleCalendarUrl } from "../utils/calendar";
 import { ChronosVisualization } from "../components/ChronosVisualization";
-import { Navigation, MapPin, Car, RefreshCw, CheckCircle2 } from "lucide-react";
+import { Navigation, MapPin, Car, RefreshCw, CheckCircle2, CalendarDays, Clock } from "lucide-react";
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip);
 
@@ -259,7 +259,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
               0
             );
             gradient.addColorStop(0, "#3B82F6");   // Blue at Safe Departure
-            gradient.addColorStop(0.5, "#22C55E"); // Green at Reporting Time
+            gradient.addColorStop(0.5, "#60A5FA");
             gradient.addColorStop(1, "#EF4444");   // Red at Gate Closing
             return gradient;
           },
@@ -273,7 +273,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
               chartArea.bottom
             );
             gradient.addColorStop(0, "rgba(59, 130, 246, 0.22)");
-            gradient.addColorStop(0.5, "rgba(34, 197, 94, 0.12)");
+            gradient.addColorStop(0.5, "rgba(96, 165, 250, 0.12)");
             gradient.addColorStop(1, "rgba(239, 68, 68, 0.02)");
             return gradient;
           },
@@ -293,7 +293,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
           pointBackgroundColor: (ctx: any) => {
             const label = ctx.chart.data.labels?.[ctx.dataIndex];
             if (label === milestones.safeDepStr) return "#3B82F6";
-            if (label === milestones.reportingStr) return "#22C55E";
+            if (label === milestones.reportingStr) return "#60A5FA";
             if (label === milestones.gateClosingStr) return "#EF4444";
             return "transparent";
           },
@@ -348,7 +348,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
               const val = item.formattedValue;
               const label = item.label;
               if (label === milestones.safeDepStr) {
-                return `🚀 Safe Departure Time (Blue Dot): ${val} mins travel`;
+                return `Safe Departure Time (Blue Dot): ${val} mins travel`;
               }
               if (label === milestones.reportingStr) {
                 return `🟢 Safe Reporting Time (Green Dot): Target arrival window`;
@@ -481,24 +481,34 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
         </button>
       </div>
 
-      <div className="glass p-6 animate-fadeInUp">
-        {!exam.completed && (
-          <span className="badge mb-3">
-            {daysLeft === 0 ? "Today" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} to go`}
+      <div className="card study-panel study-panel--blue p-5 sm:p-6 animate-fadeInUp">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-electric">
+            Exam overview
           </span>
-        )}
-        {exam.completed && (
-          <span className="badge !bg-success/10 !text-success !border-success/20 mb-3">
-            Completed
-          </span>
-        )}
-        <h1 className="font-display font-semibold text-xl text-text-primary leading-snug">
+          {!exam.completed ? (
+            <span className="badge">
+              {daysLeft === 0 ? "Today" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} to go`}
+            </span>
+          ) : (
+            <span className="badge !bg-success/10 !text-success !border-success/20">
+              Completed
+            </span>
+          )}
+        </div>
+        <h1 className="font-display font-bold text-2xl text-text-primary leading-tight tracking-tight">
           {exam.exam_title || "Exam"}
         </h1>
-        <p className="text-muted text-sm mt-2">
-          {exam.exam_date ? formatDate(exam.exam_date) : ""}
-        </p>
-        <p className="text-muted text-sm">Reports at {exam.reporting_time || "N/A"}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/70 dark:bg-white/10 px-3 py-2 text-xs font-medium text-text-primary">
+            <CalendarDays className="h-4 w-4 text-electric" />
+            {exam.exam_date ? formatDate(exam.exam_date) : "Date not set"}
+          </span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/70 dark:bg-white/10 px-3 py-2 text-xs font-medium text-text-primary">
+            <Clock className="h-4 w-4 text-accent" />
+            Reports {exam.reporting_time || "N/A"}
+          </span>
+        </div>
       </div>
 
       <div className="mt-4">
@@ -510,7 +520,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
         />
       </div>
 
-      <div className="card mt-4 animate-fadeInUp space-y-3">
+      <div className="card study-panel study-panel--pale mt-4 animate-fadeInUp space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Navigation className="w-4 h-4 text-accent" />
@@ -520,7 +530,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
           </div>
           <div className="flex items-center gap-2">
             {geofence.isWithinGeofence ? (
-              <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/30 animate-pulse flex items-center gap-1">
+              <span className="text-[11px] font-bold text-electric bg-electric/15 px-2.5 py-0.5 rounded-full border border-electric/30 animate-pulse flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" /> Inside 2.0 km Geofence
               </span>
             ) : (
@@ -542,7 +552,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
           <div className="space-y-1.5 pt-1">
             <div className="flex items-center gap-2 text-sm font-bold text-text-primary dark:text-white">
               {geofence.isWithinGeofence ? (
-                <span className="text-emerald-500 dark:text-emerald-400 flex items-center gap-1.5">
+                <span className="text-electric flex items-center gap-1.5">
                   <MapPin className="w-4 h-4" /> You are {geofence.distanceKm} km from your test centre!
                 </span>
               ) : (
@@ -574,7 +584,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
         )}
       </div>
 
-      <div className="card mt-4 animate-fadeInUp">
+      <div className="card study-panel study-panel--navy mt-4 animate-fadeInUp">
         <p className="text-xs font-medium text-muted uppercase tracking-wide mb-2">Centre</p>
         <p className="text-text-primary text-sm font-medium">{centreDisplayName}</p>
         <p className="text-muted text-sm mt-1">{exam.center_address || ""}</p>
@@ -593,7 +603,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
         </a>
       </div>
 
-      <div className="card mt-4 animate-fadeInUp">
+      <div className="card study-panel study-panel--sky mt-4 animate-fadeInUp">
         <p className="text-xs font-medium text-muted uppercase tracking-wide mb-3">
           Calendar & Event Sync
         </p>
@@ -603,11 +613,14 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
           rel="noreferrer"
           className="btn-primary w-full text-center block !py-2.5 text-sm font-medium"
         >
-          📅 Add to Google Calendar
+          <span className="inline-flex items-center justify-center gap-2">
+            <CalendarDays className="h-4 w-4" aria-hidden="true" />
+            Add to Google Calendar
+          </span>
         </a>
       </div>
 
-      <div className="card mt-4 animate-fadeInUp">
+      <div className="card study-panel study-panel--pale mt-4 animate-fadeInUp">
         <p className="text-xs font-medium text-danger uppercase tracking-wide mb-3">
           Documents to bring (denied if missing)
         </p>
@@ -615,7 +628,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
           <ul className="space-y-2.5">
             {documents.map((doc, idx) => (
               <li key={idx} className="flex items-center gap-2.5 text-sm text-text-primary">
-                <span className="h-5 w-5 rounded-full bg-success/15 text-success flex items-center justify-center text-xs shrink-0">✓</span>
+                <span className="h-5 w-5 rounded-full bg-electric/15 text-electric flex items-center justify-center text-xs shrink-0">✓</span>
                 {doc}
               </li>
             ))}
@@ -625,7 +638,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
         )}
       </div>
 
-      <div className="card mt-4 animate-fadeInUp">
+      <div className="card study-panel study-panel--pale mt-4 animate-fadeInUp">
         <p className="text-xs font-medium text-muted uppercase tracking-wide mb-3">
           Instructions
         </p>
@@ -643,7 +656,7 @@ function resolveCenterCoordinates(exam: any): { lat: number; lng: number } {
         )}
       </div>
 
-      <div className="card mt-4 animate-fadeInUp">
+      <div className="card study-panel study-panel--blue mt-4 animate-fadeInUp">
         <p className="text-xs font-medium text-muted uppercase tracking-wide mb-3">
           Reminders
         </p>
