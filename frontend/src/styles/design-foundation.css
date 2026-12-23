@@ -322,20 +322,20 @@
   align-items: start;
 }
 
-.examora-exam-card__date {
+.examora-exam-card--deletable .examora-exam-card__date {
   grid-area: date;
 }
 
-.examora-exam-card__main {
+.examora-exam-card--deletable .examora-exam-card__main {
   grid-area: main;
 }
 
-.examora-exam-card > .examora-status {
+.examora-exam-card--deletable > .examora-status {
   grid-area: status;
   justify-self: start;
 }
 
-.examora-exam-card__delete {
+.examora-exam-card--deletable .examora-exam-card__delete {
   grid-area: delete;
 }
 
@@ -388,6 +388,7 @@
 }
 
 .examora-exam-card__centre {
+  display: block;
   overflow: hidden;
   margin: 3px 0 0;
   color: var(--examora-ink-secondary);
