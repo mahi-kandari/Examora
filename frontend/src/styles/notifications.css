@@ -1,0 +1,599 @@
+.examora-appbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.examora-appbar h1,
+.examora-appbar h2 {
+  flex: 1;
+  margin: 0;
+  color: var(--examora-ink);
+  font-size: 20px;
+  font-weight: var(--examora-weight-heavy);
+  letter-spacing: -.01em;
+  line-height: 1.25;
+}
+
+.examora-appbar__eyebrow {
+  margin: 0 0 2px;
+  color: var(--examora-ink);
+  font-size: 12px;
+  font-weight: var(--examora-weight-heavy);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.examora-icon-btn {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--examora-line-subtle);
+  border-radius: var(--examora-radius-field);
+  background: var(--examora-white);
+  color: var(--examora-ink);
+  cursor: pointer;
+}
+
+.examora-icon-btn:hover {
+  background: var(--examora-grey-pill);
+}
+
+.examora-pill {
+  display: inline-flex;
+  min-height: 25px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--examora-radius-pill);
+  font-size: 12px;
+  font-weight: var(--examora-weight-heavy);
+  white-space: nowrap;
+}
+
+.examora-pill--upcoming {
+  background: var(--examora-lavender);
+  color: var(--examora-upcoming-ink);
+}
+
+.examora-pill--done {
+  background: var(--examora-mint);
+  color: var(--examora-green);
+}
+
+.examora-notifications-page {
+  display: grid;
+  align-content: start;
+  gap: 0;
+}
+
+.examora-notifications-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.examora-notifications-mark-all {
+  min-height: 40px;
+  padding: 8px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--examora-ink);
+  font-size: 13.5px;
+  font-weight: var(--examora-weight-heavy);
+  cursor: pointer;
+}
+
+.examora-notifications-mark-all:disabled {
+  color: var(--examora-ink-muted);
+  cursor: default;
+  opacity: .7;
+}
+
+.examora-notifications-group {
+  margin: 18px 0 10px;
+  color: var(--examora-ink-muted);
+  font-size: 12px;
+  font-weight: var(--examora-weight-heavy);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.examora-notifications-group:first-of-type {
+  margin-top: 8px;
+}
+
+.examora-notifications-list {
+  display: grid;
+  gap: 10px;
+}
+
+.examora-centre-row {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 16px;
+  border: 1px solid var(--examora-line-subtle);
+  border-radius: 18px;
+  background: var(--examora-white);
+  color: var(--examora-ink);
+  font-family: var(--examora-font-family);
+  text-align: left;
+  cursor: pointer;
+}
+
+.examora-centre-row:hover {
+  border-color: var(--examora-line);
+}
+
+.examora-centre-row--unread {
+  border-color: var(--examora-line);
+  background: var(--examora-white);
+}
+
+.examora-centre-row__grow {
+  display: block;
+  min-width: 0;
+  flex: 1;
+}
+
+.examora-centre-row__title {
+  display: block;
+  color: var(--examora-ink);
+  font-size: 14.5px;
+  font-weight: var(--examora-weight-heavy);
+  line-height: 1.35;
+}
+
+.examora-centre-row__body {
+  display: block;
+  margin-top: 2px;
+  color: var(--examora-ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.examora-centre-row__when {
+  display: block;
+  margin-top: 6px;
+  color: var(--examora-ink-muted);
+  font-size: 12px;
+  font-weight: var(--examora-weight-bold);
+}
+
+.examora-centre-row__dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--examora-ink);
+  visibility: hidden;
+}
+
+.examora-centre-row--unread .examora-centre-row__dot {
+  visibility: visible;
+}
+
+.examora-centre-row__chev {
+  flex: none;
+  margin-top: 9px;
+  color: var(--examora-ink-muted);
+}
+
+.examora-cat-ic {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 13px;
+}
+
+.examora-cat-ic--departure {
+  background: var(--examora-peach-soft);
+  color: var(--examora-ink);
+}
+
+.examora-cat-ic--documents {
+  background: var(--examora-lavender);
+  color: var(--examora-flag-ink);
+}
+
+.examora-cat-ic--deadlines {
+  background: var(--examora-pink);
+  color: var(--examora-black-hover);
+}
+
+.examora-cat-ic--exams {
+  background: var(--examora-mint);
+  color: var(--examora-green);
+}
+
+.examora-cat-ic--gate {
+  background: var(--examora-red-tint);
+  color: var(--examora-red);
+}
+
+.examora-notifications-note {
+  margin: 16px 2px 0;
+  color: var(--examora-ink-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.examora-notifications-empty .examora-state__illustration img {
+  width: 216px;
+  max-width: 100%;
+  height: auto;
+}
+
+.examora-notifications-empty .examora-state__action {
+  width: auto;
+}
+
+.examora-notifications-empty .examora-button {
+  width: auto;
+  min-width: 190px;
+}
+
+/* ----- Notification settings ----- */
+.examora-notification-settings-page {
+  display: grid;
+  align-content: start;
+  gap: 0;
+}
+
+.examora-recovery-card {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--examora-pink-deep);
+  border-radius: var(--examora-radius-card);
+  background: var(--examora-pink);
+}
+
+.examora-recovery-card--on {
+  border-color: var(--examora-green);
+  background: var(--examora-mint);
+}
+
+.examora-recovery-card__icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--examora-white);
+  color: var(--examora-ink);
+}
+
+.examora-recovery-card--on .examora-recovery-card__icon {
+  color: var(--examora-green);
+}
+
+.examora-recovery-card h2 {
+  margin: 12px 0 6px;
+  color: var(--examora-ink);
+  font-size: 16.5px;
+  font-weight: var(--examora-weight-heavy);
+  line-height: 1.3;
+}
+
+.examora-recovery-card p {
+  margin: 0 0 15px;
+  color: var(--examora-ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.58;
+}
+
+.examora-notification-settings-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 24px 0 10px;
+}
+
+.examora-notification-settings-section h2 {
+  margin: 0;
+  color: var(--examora-ink);
+  font-size: 16.5px;
+  font-weight: var(--examora-weight-heavy);
+}
+
+.examora-notification-settings-card {
+  display: grid;
+  gap: 0;
+  padding: 4px 17px;
+  border: 1px solid var(--examora-line-subtle);
+  border-radius: var(--examora-radius-card);
+  background: var(--examora-white);
+}
+
+.examora-notification-settings-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--examora-line-subtle);
+}
+
+.examora-notification-settings-row:last-child {
+  border-bottom: 0;
+}
+
+.examora-notification-settings-row__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.examora-notification-settings-row__copy h3 {
+  margin: 0 0 2px;
+  color: var(--examora-ink);
+  font-size: 15px;
+  font-weight: var(--examora-weight-heavy);
+  line-height: 1.35;
+}
+
+.examora-notification-settings-row__copy p {
+  margin: 0;
+  color: var(--examora-ink-secondary);
+  font-size: var(--examora-font-caption);
+  line-height: 1.5;
+}
+
+.examora-notification-settings-card__intensity {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--examora-line-subtle);
+}
+
+.examora-notification-settings-card__intensity p {
+  margin: 0;
+  color: var(--examora-ink-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.examora-notification-settings-card__quiet {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+}
+
+.examora-quiet-hours-btn {
+  display: inline-flex;
+  min-height: 44px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--examora-ink-secondary);
+  font-family: var(--examora-font-family);
+  font-size: 14px;
+  font-weight: var(--examora-weight-heavy);
+  text-align: right;
+  cursor: pointer;
+}
+
+.examora-notification-settings-note {
+  margin: 16px 2px 0;
+  color: var(--examora-ink-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.examora-home-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.examora-notification-bell {
+  position: relative;
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--examora-line);
+  border-radius: 16px;
+  background: var(--examora-white);
+  color: var(--examora-ink);
+  text-decoration: none;
+}
+
+.examora-notification-bell:hover {
+  background: var(--examora-white);
+}
+
+.examora-notification-bell__dot {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--examora-white);
+  border-radius: 50%;
+  background: var(--examora-ink);
+}
+
+.examora-settings-card--link {
+  width: 100%;
+  color: inherit;
+  font-family: var(--examora-font-family);
+  text-align: left;
+  cursor: pointer;
+}
+
+.examora-settings-card--link:hover {
+  border-color: var(--examora-line);
+  background: var(--examora-white);
+}
+
+.examora-settings-card--link .examora-settings-card__content {
+  display: grid;
+  gap: 4px;
+}
+
+.examora-settings-card__title {
+  color: var(--examora-ink);
+  font-size: 15px;
+  font-weight: var(--examora-weight-heavy);
+}
+
+.examora-settings-card__description {
+  color: var(--examora-ink-muted);
+  font-size: var(--examora-font-caption);
+  line-height: 1.45;
+}
+
+.examora-settings-card__chevron {
+  flex: none;
+  color: var(--examora-ink-muted);
+}
+
+.examora-icon-btn:focus-visible,
+.examora-settings-card--link:focus-visible,
+.examora-centre-row:focus-visible,
+.examora-notifications-mark-all:focus-visible,
+.examora-quiet-hours-btn:focus-visible,
+.examora-notification-bell:focus-visible {
+  outline: 2px solid var(--examora-ink);
+  outline-offset: 3px;
+}
+
+@media (min-width: 1024px) {
+  .examora-notifications-page,
+  .examora-notification-settings-page {
+    max-width: 760px;
+    margin-inline: auto;
+  }
+}
+
+/* ----- Foreground push toast ----- */
+.examora-push-toasts {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  left: 50%;
+  z-index: 1200;
+  display: grid;
+  width: min(420px, calc(100vw - 32px));
+  gap: 10px;
+  transform: translateX(-50%);
+}
+
+.examora-push-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--examora-line-subtle);
+  border-radius: 18px;
+  background: var(--examora-white);
+  box-shadow: 0 18px 44px rgba(17, 17, 20, .16);
+  animation: examora-push-toast-in .28s ease-out;
+}
+
+@keyframes examora-push-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.examora-push-toast__main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--examora-ink);
+  font-family: var(--examora-font-family);
+  text-align: left;
+  cursor: pointer;
+}
+
+.examora-push-toast__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--examora-lavender);
+  color: var(--examora-ink);
+}
+
+.examora-push-toast__copy {
+  display: block;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.examora-push-toast__title {
+  display: block;
+  color: var(--examora-ink);
+  font-size: 14.5px;
+  font-weight: var(--examora-weight-heavy);
+  line-height: 1.35;
+}
+
+.examora-push-toast__body {
+  display: block;
+  margin-top: 2px;
+  color: var(--examora-ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.examora-push-toast__close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--examora-ink-muted);
+  cursor: pointer;
+}
+
+.examora-push-toast__close:hover {
+  background: var(--examora-grey-pill);
+  color: var(--examora-ink);
+}
+
+.examora-push-toast__main:focus-visible,
+.examora-push-toast__close:focus-visible {
+  outline: 2px solid var(--examora-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .examora-icon-btn,
+  .examora-centre-row {
+    transition: none;
+  }
+
+  .examora-push-toast {
+    animation: none;
+  }
+}

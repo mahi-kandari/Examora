@@ -1,0 +1,1897 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Examora Design File</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --board:#f1e7d7; --board-ink:#3a2415; --board-muted:#7a6350;
+  --paper:#fffdf8; --cream:#fbf4e6; --cream-2:#f6ecd9;
+  --ink:#38220f; --ink-2:#6d5540; --ink-3:#97806a;
+  --line:#e8dbc4; --line-2:#efe4d0;
+  --brown:#3a2113; --brown-2:#54331c;
+  --amber:#e39a2d; --amber-tint:#fbeecb; --peach:#f6c48f; --peach-tint:#fbe7d2;
+  --orange:#dd6526; --orange-tint:#fbe3d3;
+  --sage:#5c7a52; --sage-tint:#e6edda;
+  --red:#b23a28; --red-tint:#f9e2dc;
+  --radius:20px;
+  --shadow:0 18px 40px rgba(74,45,18,.13),0 2px 8px rgba(74,45,18,.08);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--board);color:var(--board-ink);
+  font-family:"Plus Jakarta Sans",-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit}
+svg.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+svg.ic.sm{width:16px;height:16px}
+svg.ic.lg{width:26px;height:26px}
+
+/* ---------- board chrome ---------- */
+.board{max-width:1460px;margin:0 auto;padding:40px 28px 90px}
+.board-head{max-width:760px}
+.board-head .eyebrow{font-size:12.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--orange)}
+.board-head h1{margin:10px 0 12px;font-size:clamp(30px,4.4vw,44px);line-height:1.12;letter-spacing:-.02em;font-weight:800}
+.board-head p{margin:0;font-size:16.5px;line-height:1.6;color:var(--board-muted)}
+.fix-notes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0 8px;max-width:1080px}
+.fix-note{background:#faf3e4;border:1px solid #e3d2b4;border-radius:16px;padding:16px 18px}
+.fix-note h3{margin:0 0 6px;font-size:14.5px;font-weight:800}
+.fix-note p{margin:0;font-size:13.5px;line-height:1.55;color:var(--board-muted)}
+.flow-nav{position:sticky;top:0;z-index:50;display:flex;gap:8px;flex-wrap:wrap;
+  padding:14px 0;margin-top:26px;background:linear-gradient(var(--board) 78%,transparent)}
+.flow-nav a{text-decoration:none;font-size:13.5px;font-weight:700;padding:9px 15px;border-radius:999px;
+  background:#faf3e4;border:1px solid #e0cda9;color:var(--board-ink);min-height:38px;display:inline-flex;align-items:center}
+.flow-nav a:hover{background:var(--brown);color:#fdf6e9;border-color:var(--brown)}
+section.flow{margin-top:54px;scroll-margin-top:76px}
+.flow-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-bottom:1.5px solid #ddc9a6;padding-bottom:12px;margin-bottom:26px}
+.flow-head .no{font-size:13px;font-weight:800;color:var(--orange);letter-spacing:.08em}
+.flow-head h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.flow-head p{margin:0;font-size:14px;color:var(--board-muted)}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,375px));gap:34px 30px;justify-content:start}
+.frame-wrap{min-width:0}
+.frame-label{display:flex;align-items:baseline;gap:8px;margin:0 4px 10px}
+.frame-label b{font-size:14px;font-weight:800}
+.frame-label span{font-size:12.5px;color:var(--board-muted)}
+.frame-label .tag{margin-left:auto;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;
+  color:var(--brown-2);background:var(--amber-tint);border:1px solid #ecd29a;padding:3px 9px;border-radius:999px}
+.frame-label .tag.state{background:var(--peach-tint);border-color:#efc9a4}
+
+/* ---------- phone frame ---------- */
+.phone{background:var(--paper);border:1px solid #e2d0ae;border-radius:38px;box-shadow:var(--shadow);
+  overflow:hidden;display:flex;flex-direction:column;min-height:740px;position:relative}
+.phone.tall{min-height:0}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 4px;
+  font-size:13px;font-weight:700;color:var(--ink)}
+.statusbar .dots{display:flex;gap:5px;align-items:center}
+.statusbar .dots i{display:block;background:var(--ink);border-radius:2px}
+.statusbar .dots i:nth-child(1){width:15px;height:9px;opacity:.9}
+.statusbar .dots i:nth-child(2){width:13px;height:9px;opacity:.55;border-radius:50%}
+.statusbar .dots i:nth-child(3){width:22px;height:10px;border:1.5px solid var(--ink);background:linear-gradient(90deg,var(--ink) 70%,transparent 70%)}
+.screen{flex:1;display:flex;flex-direction:column;padding:14px 22px 22px;min-height:0}
+.screen.flush{padding-left:0;padding-right:0}
+.screen.flush>*{padding-left:22px;padding-right:22px}
+
+/* ---------- shared components ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:52px;
+  padding:13px 22px;border-radius:16px;font-size:15.5px;font-weight:700;text-decoration:none;
+  transition:transform .12s ease,background .15s ease}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:var(--brown);color:#fdf6e9;width:100%}
+.btn.primary:hover{background:var(--brown-2)}
+.btn.primary .arr{margin-left:auto}
+.btn.soft{background:var(--cream-2);color:var(--ink);width:100%}
+.btn.outline{border:1.5px solid var(--line);background:var(--paper);width:100%}
+.btn.small{min-height:44px;padding:10px 16px;font-size:14px;border-radius:13px;width:auto}
+.btn[disabled]{opacity:.75;cursor:default}
+.spinner{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(253,246,233,.35);
+  border-top-color:#fdf6e9;animation:spin .8s linear infinite;flex:none}
+.spinner.dark{border-color:rgba(58,33,19,.2);border-top-color:var(--brown)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}html{scroll-behavior:auto}}
+.skip{align-self:flex-end;font-size:14.5px;font-weight:700;color:var(--ink-2);min-height:40px;padding:8px 4px}
+.dots-nav{display:flex;gap:7px;justify-content:center;align-items:center}
+.dots-nav i{width:7px;height:7px;border-radius:99px;background:#d9c6a4;transition:all .2s}
+.dots-nav i.on{width:24px;background:var(--brown)}
+h2.display{margin:0;font-size:27px;line-height:1.22;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+.lede{margin:10px 0 0;font-size:15px;line-height:1.58;color:var(--ink-2)}
+.eyebrow-sm{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--orange)}
+.card{background:var(--paper);border:1px solid var(--line-2);border-radius:var(--radius);padding:18px}
+.card.tint{background:var(--cream);border-color:var(--line)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;padding:4px 11px;border-radius:999px}
+.pill.upcoming{background:var(--amber-tint);color:#8a5a10}
+.pill.done{background:var(--sage-tint);color:var(--sage)}
+.pill.safe{background:var(--sage-tint);color:var(--sage)}
+.pill.tight{background:var(--amber-tint);color:#8a5a10}
+.pill.late{background:var(--red-tint);color:var(--red)}
+.field{margin-top:16px}
+.field label{display:block;font-size:13.5px;font-weight:700;margin-bottom:7px;color:var(--ink)}
+.field .hint{font-size:12.5px;color:var(--ink-3);margin-top:6px;line-height:1.45}
+.input-wrap{position:relative}
+.input-wrap input,.input-wrap textarea,.input-wrap select{width:100%;min-height:52px;padding:13px 15px;
+  border:1.5px solid var(--line);border-radius:14px;background:#fff;font-size:15px;color:var(--ink);outline:none}
+.input-wrap textarea{min-height:76px;resize:vertical;line-height:1.5}
+.input-wrap input:focus,.input-wrap textarea:focus{border-color:var(--amber);box-shadow:0 0 0 3px var(--amber-tint)}
+.input-wrap .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:42px;
+  display:grid;place-items:center;color:var(--ink-3);border-radius:10px}
+.field.error input{border-color:var(--red);background:#fffaf8}
+.field .err{display:none;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--red);margin-top:7px}
+.field.error .err{display:flex}
+.field.flagged input,.field.flagged textarea{border-color:#e5b45c;background:#fffdf4}
+.flag-note{display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700;color:#96650f;margin-top:7px}
+.notice{display:flex;gap:11px;padding:14px 16px;border-radius:16px;font-size:13.5px;line-height:1.55}
+.notice svg{margin-top:1px}
+.notice.warn{background:var(--amber-tint);color:#6e4c0e}
+.notice.info{background:var(--cream);border:1px solid var(--line);color:var(--ink-2)}
+.notice.bad{background:var(--red-tint);color:#7e2a1c}
+.notice b{color:inherit}
+.bottom-nav{display:flex;border-top:1px solid var(--line-2);background:var(--paper);
+  padding:8px 18px calc(10px + env(safe-area-inset-bottom,0px))}
+.bottom-nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  font-size:12px;font-weight:700;color:var(--ink-3);padding:7px 0 4px;border-radius:14px;min-height:52px}
+.bottom-nav button.on{color:var(--brown)}
+.bottom-nav button.on .nav-ic{background:var(--amber-tint)}
+.nav-ic{display:grid;place-items:center;width:46px;height:30px;border-radius:999px}
+.appbar{display:flex;align-items:center;gap:10px;min-height:48px}
+.appbar h2{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em}
+.icon-btn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;
+  background:var(--cream);border:1px solid var(--line-2);color:var(--ink);flex:none}
+.icon-btn.ghost{background:transparent;border-color:transparent}
+.avatar{width:46px;height:46px;border-radius:50%;background:var(--peach);color:var(--brown);
+  display:grid;place-items:center;font-weight:800;font-size:16px;flex:none;border:2px solid #fff;box-shadow:0 2px 8px rgba(74,45,18,.15)}
+.section-title{display:flex;align-items:baseline;justify-content:space-between;margin:26px 0 12px}
+.section-title h3{margin:0;font-size:16.5px;font-weight:800}
+.section-title span{font-size:13px;color:var(--ink-3);font-weight:600}
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.quick{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:16px;border-radius:18px;
+  text-align:left;border:1px solid var(--line);background:var(--cream);min-height:104px}
+.quick .q-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--brown);color:#fbeecb}
+.quick.alt .q-ic{background:var(--orange-tint);color:var(--orange)}
+.quick b{font-size:15px;line-height:1.3}
+.quick span{font-size:12.5px;color:var(--ink-2);line-height:1.45}
+.exam-row{display:flex;gap:13px;align-items:center;padding:15px 16px;border:1px solid var(--line-2);
+  border-radius:18px;background:var(--paper)}
+.exam-row+.exam-row{margin-top:10px}
+.date-chip{width:52px;flex:none;text-align:center;background:var(--cream);border:1px solid var(--line);
+  border-radius:14px;padding:8px 0 7px}
+.date-chip b{display:block;font-size:18px;line-height:1.1}
+.date-chip span{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.exam-row .grow{flex:1;min-width:0}
+.exam-row h4{margin:0 0 3px;font-size:15px;font-weight:800;line-height:1.3}
+.exam-row p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.45}
+.meta-line{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--ink-2)}
+.meta-line span{display:inline-flex;gap:6px;align-items:center}
+.meta-line svg{width:15px;height:15px;color:var(--ink-3)}
+.check-list{list-style:none;margin:0;padding:0}
+.check-list li{display:flex;gap:11px;padding:11px 0;border-bottom:1px solid var(--line-2);
+  font-size:14.5px;line-height:1.5;color:var(--ink)}
+.check-list li:last-child{border-bottom:0;padding-bottom:2px}
+.check-list li:first-child{padding-top:2px}
+.check-box{width:23px;height:23px;flex:none;border-radius:8px;background:var(--sage-tint);color:var(--sage);
+  display:grid;place-items:center;margin-top:1px}
+.check-box svg{width:14px;height:14px;stroke-width:2.6}
+.check-list small{display:block;color:var(--ink-3);font-size:12.5px;margin-top:1px}
+.progress-track{height:8px;border-radius:99px;background:var(--cream-2);overflow:hidden}
+.progress-track i{display:block;height:100%;border-radius:99px;background:var(--amber);transition:width .5s ease}
+.switch{position:relative;width:54px;height:32px;flex:none;border-radius:999px;background:#ddcdb0;transition:background .2s}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:left .2s}
+.switch[aria-checked="true"]{background:var(--brown)}
+.switch[aria-checked="true"]::after{left:26px}
+.segmented{display:flex;background:var(--cream-2);border-radius:14px;padding:4px;gap:4px}
+.segmented button{flex:1;min-height:44px;border-radius:11px;font-size:14.5px;font-weight:700;color:var(--ink-2);padding:10px 6px}
+.segmented button.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 5px rgba(74,45,18,.14)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:9px 15px;border-radius:999px;border:1.5px solid var(--line);
+  font-size:13.5px;font-weight:700;color:var(--ink-2);background:var(--paper)}
+.chip.on{background:var(--brown);border-color:var(--brown);color:#fdf6e9}
+.illus{display:grid;place-items:center}
+.illus svg{max-width:100%;height:auto}
+.logo-mark{display:inline-grid;place-items:center}
+.divider{display:flex;align-items:center;gap:14px;margin:22px 0;color:var(--ink-3);font-size:13px;font-weight:600}
+.divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.terms{font-size:12.5px;line-height:1.6;color:var(--ink-3);text-align:center;margin:18px 6px 0}
+.terms a{font-weight:700;color:var(--ink-2)}
+.sticky-cta{margin-top:auto;padding-top:20px}
+.dialog-backdrop{position:absolute;inset:0;background:rgba(56,34,15,.45);display:grid;place-items:end center;padding:18px;z-index:5}
+.dialog-backdrop[hidden]{display:none}
+.exam-row:has(.delete-btn){display:grid;grid-template-columns:52px 1fr 42px;
+  grid-template-areas:"date grow del" "date pill del";column-gap:13px;row-gap:9px;align-items:start}
+.exam-row:has(.delete-btn) .date-chip{grid-area:date}
+.exam-row:has(.delete-btn) .grow{grid-area:grow;padding-top:3px}
+.exam-row:has(.delete-btn) .delete-btn{grid-area:del}
+.exam-row:has(.delete-btn) .pill{grid-area:pill;justify-self:start}
+.dialog{background:var(--paper);border-radius:24px;padding:24px 22px;width:100%}
+.dialog h3{margin:0 0 8px;font-size:18px;font-weight:800}
+.dialog p{margin:0 0 20px;font-size:14.5px;line-height:1.58;color:var(--ink-2)}
+.dialog .row{display:flex;gap:10px}
+.dialog .row .btn{flex:1;width:auto}
+.btn.danger{background:var(--red);color:#fff}
+.toast{position:absolute;left:22px;right:22px;bottom:22px;z-index:6;background:var(--brown);color:#fdf6e9;
+  border-radius:16px;padding:14px 17px;font-size:14px;font-weight:600;display:none;align-items:center;gap:10px;
+  box-shadow:0 12px 28px rgba(56,34,15,.3)}
+.toast.show{display:flex}
+.skeleton{border-radius:12px;background:linear-gradient(100deg,var(--cream-2) 40%,#fdf8ec 50%,var(--cream-2) 60%);
+  background-size:200% 100%;animation:shimmer 1.4s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+
+/* splash + onboarding */
+.splash{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px}
+.wordmark{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:18px 0 6px}
+.splash .tagline{font-size:15.5px;color:var(--ink-2);margin:0}
+.splash .load{width:120px;margin-top:44px}
+.onboard-illus{border-radius:26px;padding:26px 10px 8px;margin:26px 0 8px}
+.onboard-illus.t1{background:var(--amber-tint)}
+.onboard-illus.t2{background:var(--peach-tint)}
+.onboard-illus.t3{background:var(--orange-tint)}
+.onboard-foot{margin-top:auto;padding-top:22px}
+.onboard-foot .dots-nav{margin-bottom:18px}
+
+/* home */
+.greeting{display:flex;align-items:center;gap:13px}
+.greeting .grow{flex:1}
+.greeting small{font-size:13px;color:var(--ink-3);font-weight:600;display:block}
+.greeting h2{margin:1px 0 0;font-size:20px;font-weight:800}
+.countdown-card{margin-top:20px;background:var(--brown);color:#fdf6e9;border-radius:24px;padding:20px}
+.countdown-top{display:flex;gap:16px;align-items:center}
+.ring{position:relative;width:92px;height:92px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .ring-num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .ring-num b{font-size:26px;line-height:1}
+.ring .ring-num span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#e8d3ae}
+.countdown-card h3{margin:0 0 5px;font-size:17px;font-weight:800;line-height:1.35}
+.countdown-card p{margin:0;font-size:13.5px;color:#e8d3ae;line-height:1.5}
+.count-units{display:flex;gap:8px;margin-top:16px}
+.count-units div{flex:1;background:rgba(253,246,233,.1);border:1px solid rgba(253,246,233,.16);
+  border-radius:13px;text-align:center;padding:9px 0 7px}
+.count-units b{display:block;font-size:17px}
+.count-units span{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#e8d3ae}
+.featured{margin-top:14px}
+.featured h3{margin:10px 0 8px;font-size:18px;font-weight:800;line-height:1.35}
+
+/* upload */
+.dropzone{border:2px dashed #dcc394;border-radius:24px;background:var(--cream);
+  padding:38px 24px;text-align:center;margin-top:20px}
+.dropzone .dz-ic{width:64px;height:64px;margin:0 auto 16px;border-radius:20px;background:var(--paper);
+  border:1px solid var(--line);display:grid;place-items:center;color:var(--orange)}
+.dropzone h3{margin:0 0 6px;font-size:16.5px;font-weight:800}
+.dropzone p{margin:0 0 18px;font-size:13.5px;color:var(--ink-2);line-height:1.55}
+.file-row{display:flex;gap:13px;align-items:center}
+.file-ic{width:48px;height:48px;flex:none;border-radius:14px;background:var(--orange-tint);color:var(--orange);display:grid;place-items:center}
+.file-row h4{margin:0 0 2px;font-size:14.5px;font-weight:800;word-break:break-all}
+.file-row p{margin:0;font-size:12.5px;color:var(--ink-3)}
+
+/* review */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.raw-toggle{width:100%;display:flex;align-items:center;gap:10px;min-height:52px;padding:14px 16px;
+  border:1px solid var(--line-2);border-radius:16px;background:var(--paper);font-size:14.5px;font-weight:700;text-align:left}
+.raw-toggle svg.chev{margin-left:auto;transition:transform .2s;color:var(--ink-3)}
+.raw-toggle[aria-expanded="true"] svg.chev{transform:rotate(180deg)}
+.raw-text{display:none;margin-top:10px;background:var(--cream);border:1px solid var(--line-2);border-radius:16px;
+  padding:16px;font-size:12.5px;line-height:1.7;color:var(--ink-2);white-space:pre-wrap;
+  font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.raw-text.open{display:block}
+
+/* success + travel */
+.success-badge{width:84px;height:84px;margin:0 auto;border-radius:50%;background:var(--sage-tint);
+  display:grid;place-items:center;color:var(--sage)}
+.depart-card{background:var(--brown);color:#fdf6e9;border-radius:24px;padding:22px;text-align:center}
+.depart-card small{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#e8d3ae}
+.depart-card .big-time{font-size:40px;font-weight:800;letter-spacing:-.02em;margin:6px 0 4px}
+.depart-card p{margin:0;font-size:13.5px;color:#e8d3ae;line-height:1.55}
+.timeline{position:relative;margin:6px 0 0;padding:0;list-style:none}
+.timeline::before{content:"";position:absolute;left:10px;top:14px;bottom:14px;width:2.5px;border-radius:2px;background:var(--line)}
+.timeline li{position:relative;display:flex;gap:16px;padding:10px 0;align-items:flex-start}
+.timeline .t-dot{width:23px;height:23px;flex:none;border-radius:50%;background:var(--paper);
+  border:2.5px solid var(--amber);display:grid;place-items:center;z-index:1;color:var(--amber)}
+.timeline .t-dot.fill{background:var(--brown);border-color:var(--brown);color:#fbeecb}
+.timeline .t-dot svg{width:12px;height:12px;stroke-width:3}
+.timeline h4{margin:1px 0 2px;font-size:14.5px;font-weight:800}
+.timeline p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.5}
+.timeline .t-time{margin-left:auto;font-size:14px;font-weight:800;white-space:nowrap;padding-top:2px}
+.milestone-bar{display:flex;gap:5px;margin:16px 0 10px}
+.milestone-bar i{height:10px;border-radius:99px}
+.milestone-labels{display:flex;justify-content:space-between;gap:8px}
+.milestone-labels div{font-size:11.5px;line-height:1.4;color:var(--ink-2)}
+.milestone-labels b{display:block;font-size:13px;color:var(--ink)}
+.milestone-labels div:last-child{text-align:right}
+.milestone-labels div:nth-child(2){text-align:center}
+input[type=range]{width:100%;accent-color:var(--orange);height:44px;margin:0}
+.slider-result{display:flex;align-items:center;gap:12px;background:var(--cream);border:1px solid var(--line);
+  border-radius:16px;padding:14px 16px}
+.slider-result .grow{flex:1}
+.slider-result b{font-size:15px}
+.slider-result p{margin:2px 0 0;font-size:13px;color:var(--ink-2)}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--cream);border:1px solid var(--line-2);border-radius:16px;padding:14px 16px}
+.stat small{display:block;font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px}
+.stat b{font-size:17px;font-weight:800}
+.stat span{display:block;font-size:12.5px;color:var(--ink-2);margin-top:2px;line-height:1.45}
+.reminder-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line-2)}
+.reminder-row:last-of-type{border-bottom:0}
+.reminder-row .r-ic{width:40px;height:40px;flex:none;border-radius:12px;background:var(--amber-tint);color:#96650f;display:grid;place-items:center}
+.reminder-row h4{margin:0;font-size:14.5px;font-weight:700}
+.reminder-row p{margin:1px 0 0;font-size:12.5px;color:var(--ink-3)}
+.add-reminder{display:flex;gap:9px;margin-top:14px}
+.add-reminder .input-wrap{flex:1}
+.add-reminder input{min-height:48px}
+.delete-btn{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;color:var(--red);background:var(--red-tint)}
+.profile-row{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line-2)}
+.profile-row:last-child{border-bottom:0}
+.profile-row .grow{flex:1;min-width:0}
+.profile-row h4{margin:0 0 2px;font-size:15px;font-weight:800}
+.profile-row p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.5}
+.empty-state{text-align:center;padding:30px 12px 8px}
+.empty-state h3{margin:18px 0 7px;font-size:18px;font-weight:800}
+.empty-state p{margin:0 auto 20px;font-size:14px;line-height:1.6;color:var(--ink-2);max-width:270px}
+.state-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 8px}
+.state-center h3{margin:20px 0 8px;font-size:19px;font-weight:800}
+.state-center p{margin:0 0 22px;font-size:14.5px;line-height:1.6;color:var(--ink-2);max-width:280px}
+.state-center .btn{width:auto;min-width:190px}
+
+/* components + wide */
+.comp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.comp{background:#faf3e4;border:1px solid #e3d2b4;border-radius:20px;padding:22px}
+.comp h3{margin:0 0 4px;font-size:15px;font-weight:800}
+.comp>p{margin:0 0 16px;font-size:13px;color:var(--board-muted);line-height:1.55}
+.swatches{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.swatch{border-radius:13px;padding:26px 10px 9px;font-size:11.5px;font-weight:800;border:1px solid rgba(74,45,18,.12)}
+.type-row{display:flex;align-items:baseline;gap:14px;padding:8px 0;border-bottom:1px solid #e8d8ba}
+.type-row:last-child{border-bottom:0}
+.type-row span{margin-left:auto;font-size:12px;color:var(--board-muted);font-weight:700;white-space:nowrap}
+.wide-frame{background:var(--paper);border:1px solid #e2d0ae;border-radius:28px;box-shadow:var(--shadow);overflow:hidden}
+.wide-top{display:flex;align-items:center;gap:26px;padding:16px 30px;border-bottom:1px solid var(--line-2)}
+.wide-top .wordmark-sm{font-size:19px;font-weight:800;display:flex;align-items:center;gap:9px}
+.wide-top nav{display:flex;gap:6px;margin-left:8px}
+.wide-top nav button{min-height:42px;padding:9px 16px;border-radius:999px;font-size:14px;font-weight:700;color:var(--ink-2)}
+.wide-top nav button.on{background:var(--amber-tint);color:var(--ink)}
+.wide-top .avatar{margin-left:auto;width:40px;height:40px;font-size:14px}
+.wide-body{display:grid;grid-template-columns:1.55fr 1fr;gap:22px;padding:28px 30px 32px}
+.wide-body h2{margin:0 0 4px;font-size:24px;font-weight:800}
+.wide-note{font-size:13.5px;color:var(--board-muted);margin-top:14px;line-height:1.6;max-width:820px}
+footer.board-foot{margin-top:70px;border-top:1.5px solid #ddc9a6;padding-top:20px;
+  font-size:13.5px;color:var(--board-muted);line-height:1.65;max-width:820px}
+@media (max-width:760px){
+  .board{padding:26px 16px 70px}
+  .fix-notes{grid-template-columns:1fr}
+  .frames{grid-template-columns:minmax(0,1fr)}
+  .phone{min-height:680px}
+  .wide-body{grid-template-columns:1fr;padding:22px}
+  .wide-top{flex-wrap:wrap;gap:12px;padding:14px 20px}
+  .flow-nav{position:static}
+  .flow-nav a{font-size:13px;padding:8px 13px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 5l7 7-7 7"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.4-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.4"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5v-5a6 6 0 0 1 12 0v5l1.6 2.7H4.4L6 16.5z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 11L12 4l7.5 7"/><path d="M6.5 9.5V20h11V9.5"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 20c1.4-3.4 4-5 7.2-5s5.8 1.6 7.2 5"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M4 12h16"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4.5M7 9l5-4.5L17 9"/><path d="M4.5 19.5h15"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3.5h7L19 8v12.5H7z"/><path d="M13.5 3.5V8.5H19M10 13h5M10 16.5h5"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.8 12S6 5.8 12 5.8 21.2 12 21.2 12 18 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9.9 6.2A9.6 9.6 0 0 1 12 5.8c6 0 9.2 6.2 9.2 6.2a17 17 0 0 1-3.2 3.9M6 8.6A16.4 16.4 0 0 0 2.8 12S6 18.2 12 18.2c1.2 0 2.3-.3 3.3-.7"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6V4.5h5V6M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8L12 3.5 16.5 8"/><path d="M5.5 13v7h13v-7"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4L2.8 20h18.4L12 4z"/><path d="M12 10v4.2M12 17.2v.3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.5 3.5v4h-4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3.5 3.5l17 17"/><path d="M8.5 15.5a5.4 5.4 0 0 1 6 0M5.5 12a10 10 0 0 1 3-2M12 19.4v.3"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V4"/><path d="M5.5 4.5h12l-2.5 3.8 2.5 3.7h-12"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 1 1 9.5 4.5a6.4 6.4 0 0 0 10 10z"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4.5H6.5v15H14"/><path d="M10.5 12H21M17 8l4 4-4 4"/></symbol>
+<symbol id="i-gps" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3"/><circle cx="12" cy="12" r="7.5"/></symbol>
+<symbol id="logo" viewBox="0 0 64 64">
+  <rect x="3" y="3" width="58" height="58" rx="17" fill="#3a2113"/>
+  <rect x="19" y="14" width="26" height="36" rx="5" fill="#fdf6e9"/>
+  <rect x="26" y="9.5" width="12" height="9" rx="3.5" fill="#e39a2d"/>
+  <path d="M25.5 29l4.5 4.5 8.5-9" fill="none" stroke="#dd6526" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M25.5 41.5h13" stroke="#d9c6a4" stroke-width="3.4" stroke-linecap="round"/>
+</symbol>
+
+<!-- illustrations: flat shapes, brown outline, soft fills -->
+<symbol id="ill-folder" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 84V62a8 8 0 0 1 8-8h34l10 12h74a8 8 0 0 1 8 8v10" fill="#eec27e"/>
+    <rect x="92" y="34" width="82" height="104" rx="9" fill="#fff8ea" transform="rotate(3 133 86)"/>
+    <path d="M108 56h48M108 68h34" stroke="#d9c6a4" fill="none"/>
+    <circle cx="122" cy="92" r="3" fill="#4a2c14" stroke="none"/><circle cx="146" cy="92" r="3" fill="#4a2c14" stroke="none"/>
+    <path d="M126 104q8 8 16 0" fill="none"/>
+    <ellipse cx="110" cy="102" rx="7" ry="4.5" fill="#f3b18c" stroke="none"/><ellipse cx="158" cy="102" rx="7" ry="4.5" fill="#f3b18c" stroke="none"/>
+    <path d="M40 96a10 10 0 0 1 10-10h128a10 10 0 0 1 10 10l-6 66a10 10 0 0 1-10 9H56a10 10 0 0 1-10-9l-6-66z" fill="#f6cd8d"/>
+    <rect x="98" y="126" width="42" height="30" rx="6" fill="#fff8ea"/>
+    <path d="M119 147s-9-6-9-11a5.2 5.2 0 0 1 9-3.6 5.2 5.2 0 0 1 9 3.6c0 5-9 11-9 11z" fill="#e58a6d"/>
+    <circle cx="62" cy="66" r="25" fill="#fff8ea"/><circle cx="62" cy="66" r="25" fill="none"/>
+    <path d="M62 52v14l9 6" fill="none"/>
+    <path d="M206 96s-17-15-17-28a17 17 0 0 1 34 0c0 13-17 28-17 28z" fill="#f0a37e"/>
+    <circle cx="206" cy="68" r="7" fill="#fff8ea"/>
+    <rect x="178" y="112" width="48" height="60" rx="7" fill="#fff8ea" transform="rotate(5 202 142)"/>
+    <path d="M190 132l4 4 7-8M190 148l4 4 7-8M206 132h12M206 148h12" fill="none" stroke-width="3"/>
+    <path d="M84 22l2.4 6 6 2.4-6 2.4L84 39l-2.4-6.2-6-2.4 6-2.4L84 22z" fill="#e39a2d"/>
+    <path d="M228 34l1.8 4.6 4.6 1.8-4.6 1.8L228 47l-1.8-4.8-4.6-1.8 4.6-1.8L228 34z" fill="#e39a2d"/>
+  </g>
+</symbol>
+<symbol id="ill-bag" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M78 78l-9-44 14-6 12 42" fill="#f6cd8d"/><path d="M69 34l14-6-5 12z" fill="#4a2c14"/>
+    <path d="M102 74l-3-46 15-3 6 44" fill="#f0a37e"/><path d="M99 28l15-3-7 11z" fill="#4a2c14"/>
+    <rect x="196" y="44" width="26" height="52" rx="9" fill="#dce8dd"/>
+    <rect x="202" y="32" width="14" height="14" rx="3" fill="#e39a2d"/>
+    <path d="M196 72h26" fill="none" stroke="#a9c2ab"/>
+    <rect x="122" y="52" width="62" height="52" rx="9" fill="#fff8ea"/>
+    <circle cx="143" cy="76" r="3" fill="#4a2c14" stroke="none"/><circle cx="164" cy="76" r="3" fill="#4a2c14" stroke="none"/>
+    <path d="M146 87q7.5 7 15 0" fill="none"/>
+    <ellipse cx="133" cy="86" rx="6.5" ry="4" fill="#f3b18c" stroke="none"/><ellipse cx="174" cy="86" rx="6.5" ry="4" fill="#f3b18c" stroke="none"/>
+    <path d="M58 92h148l-8 76a12 12 0 0 1-12 11H78a12 12 0 0 1-12-11L58 92z" fill="#eec27e"/>
+    <path d="M98 92v-6a34 30 0 0 1 68 0v6" fill="none"/>
+    <path d="M98 92v34a34 30 0 0 0 68 0V92" fill="none" stroke-dasharray="1 9" stroke-width="4"/>
+    <rect x="168" y="122" width="40" height="50" rx="6" fill="#fff8ea" transform="rotate(4 188 147)"/>
+    <path d="M179 139l3.6 3.6 6.4-7M179 154l3.6 3.6 6.4-7" fill="none" stroke-width="3"/>
+    <circle cx="84" cy="140" r="16" fill="#fff8ea"/><path d="M84 131v9l6 4" fill="none" stroke-width="3"/>
+    <path d="M46 40s-8-5.4-8-10a4.7 4.7 0 0 1 8-3.2A4.7 4.7 0 0 1 54 30c0 4.6-8 10-8 10z" fill="#e58a6d"/>
+    <path d="M232 16l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#e39a2d"/>
+  </g>
+</symbol>
+<symbol id="ill-checklist" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M52 96l-8-52 14-4 10 50" fill="#f6cd8d"/><path d="M44 44l14-4-4 12z" fill="#4a2c14"/>
+    <path d="M76 92l-2-52 15-2 4 50" fill="#f0a37e"/><path d="M74 40l15-2-6 11z" fill="#4a2c14"/>
+    <path d="M38 104h64l-6 62a10 10 0 0 1-10 9H54a10 10 0 0 1-10-9l-6-62z" fill="#eec27e"/>
+    <path d="M70 124l3 7.5 7.5 3-7.5 3-3 7.5-3-7.5-7.5-3 7.5-3 3-7.5z" fill="#fff8ea"/>
+    <rect x="118" y="30" width="96" height="128" rx="12" fill="#fff8ea"/>
+    <rect x="146" y="18" width="40" height="22" rx="8" fill="#e39a2d"/>
+    <path d="M136 66l5 5 9-10M136 94l5 5 9-10M136 122l5 5 9-10" fill="none" stroke="#5c7a52" stroke-width="3.6"/>
+    <path d="M160 66h38M160 94h38M160 122h26" stroke="#d9c6a4" fill="none"/>
+    <rect x="96" y="128" width="58" height="50" rx="8" fill="#fff8ea"/>
+    <path d="M96 144h58" fill="none"/><path d="M108 122v10M142 122v10" fill="none"/>
+    <circle cx="110" cy="157" r="3.4" fill="#e39a2d" stroke="none"/><circle cx="125" cy="157" r="3.4" fill="#d9c6a4" stroke="none"/><circle cx="140" cy="157" r="3.4" fill="#d9c6a4" stroke="none"/>
+    <path d="M232 66s-9-6-9-11.2a5.2 5.2 0 0 1 9-3.6 5.2 5.2 0 0 1 9 3.6C241 60 232 66 232 66z" fill="#e58a6d"/>
+    <path d="M36 168l1.8 4.6 4.6 1.8-4.6 1.8L36 181l-1.8-4.8-4.6-1.8 4.6-1.8L36 168z" fill="#e39a2d"/>
+  </g>
+</symbol>
+<symbol id="ill-calendar" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="58" y="38" width="144" height="128" rx="16" fill="#fff8ea"/>
+    <path d="M58 76h144" fill="none"/>
+    <path d="M92 26v24M168 26v24" fill="none" stroke-width="6"/>
+    <circle cx="92" cy="102" r="5" fill="#d9c6a4" stroke="none"/><circle cx="118" cy="102" r="5" fill="#d9c6a4" stroke="none"/>
+    <circle cx="144" cy="102" r="5" fill="#e39a2d" stroke="none"/><circle cx="170" cy="102" r="5" fill="#d9c6a4" stroke="none"/>
+    <circle cx="92" cy="128" r="5" fill="#d9c6a4" stroke="none"/><circle cx="118" cy="128" r="5" fill="#d9c6a4" stroke="none"/>
+    <circle cx="144" cy="128" r="5" fill="#d9c6a4" stroke="none"/>
+    <circle cx="192" cy="152" r="27" fill="#5c7a52"/>
+    <path d="M180 152l8.5 8.5L205 143" fill="none" stroke="#fdf6e9" stroke-width="5"/>
+    <path d="M40 52s-8-5.4-8-10a4.7 4.7 0 0 1 8-3.2A4.7 4.7 0 0 1 48 42c0 4.6-8 10-8 10z" fill="#e58a6d"/>
+    <path d="M226 34l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#e39a2d"/>
+  </g>
+</symbol>
+<symbol id="ill-bell" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="130" cy="98" r="72" fill="#fbeecb" stroke="none"/>
+    <path d="M92 138v-34a38 38 0 0 1 76 0v34l12 18H80l12-18z" fill="#f6cd8d"/>
+    <circle cx="130" cy="52" r="9" fill="#e39a2d"/>
+    <path d="M116 168a15 15 0 0 0 28 0" fill="#e39a2d"/>
+    <circle cx="118" cy="104" r="3.2" fill="#4a2c14" stroke="none"/><circle cx="143" cy="104" r="3.2" fill="#4a2c14" stroke="none"/>
+    <path d="M122 117q8.5 8 17 0" fill="none"/>
+    <ellipse cx="107" cy="115" rx="7" ry="4.5" fill="#f3b18c" stroke="none"/><ellipse cx="154" cy="115" rx="7" ry="4.5" fill="#f3b18c" stroke="none"/>
+    <path d="M52 66q-10 14-4 30M208 66q10 14 4 30" fill="none" stroke="#e39a2d" stroke-width="4.5"/>
+    <circle cx="188" cy="48" r="15" fill="#dd6526"/><path d="M188 41v14M181 48h14" stroke="#fdf6e9" fill="none" stroke-width="3.6"/>
+  </g>
+</symbol>
+<symbol id="ill-pin" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="130" cy="98" r="72" fill="#fbe7d2" stroke="none"/>
+    <path d="M52 158q40-26 66-12t62-20" fill="none" stroke="#c8a878" stroke-width="4" stroke-dasharray="1 11"/>
+    <circle cx="54" cy="158" r="8" fill="#fff8ea"/>
+    <path d="M150 138s-38-33-38-62a38 38 0 0 1 76 0c0 29-38 62-38 62z" fill="#f0a37e"/>
+    <circle cx="150" cy="76" r="17" fill="#fff8ea"/>
+    <circle cx="144" cy="74" r="2.6" fill="#4a2c14" stroke="none"/><circle cx="157" cy="74" r="2.6" fill="#4a2c14" stroke="none"/>
+    <path d="M145 83q5.5 5 11 0" fill="none" stroke-width="3"/>
+    <path d="M66 44l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5z" fill="#e39a2d"/>
+    <path d="M208 140s-8-5.4-8-10a4.7 4.7 0 0 1 8-3.2A4.7 4.7 0 0 1 216 130c0 4.6-8 10-8 10z" fill="#e58a6d"/>
+  </g>
+</symbol>
+<symbol id="ill-signpost" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="130" cy="98" r="72" fill="#f6ecd9" stroke="none"/>
+    <path d="M130 52v116" fill="none" stroke-width="7"/>
+    <path d="M84 62h74l14 14-14 14H84z" fill="#f6cd8d"/>
+    <path d="M176 104H102l-14 14 14 14h74z" fill="#fff8ea"/>
+    <path d="M98 76h40M116 118h40" stroke="#c8a878" fill="none"/>
+    <path d="M96 172h68" fill="none" stroke-width="5"/>
+  </g>
+</symbol>
+<symbol id="ill-cloud" viewBox="0 0 260 200">
+  <g stroke="#4a2c14" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="130" cy="98" r="72" fill="#f6ecd9" stroke="none"/>
+    <path d="M78 140a30 30 0 0 1-4-59 42 42 0 0 1 80-12 32 32 0 0 1 28 71H78z" fill="#fff8ea"/>
+    <circle cx="114" cy="108" r="3.2" fill="#4a2c14" stroke="none"/><circle cx="146" cy="108" r="3.2" fill="#4a2c14" stroke="none"/>
+    <path d="M121 128q9-7 18 0" fill="none"/>
+    <path d="M96 156l-5 12M130 156l-5 12M164 156l-5 12" stroke="#a9c2ab" fill="none" stroke-width="4.5"/>
+  </g>
+</symbol>
+</defs>
+</svg>
+
+<main class="board">
+<header class="board-head">
+  <div class="eyebrow">Examora · Design file</div>
+  <h1>Your calm, clear exam-day plan — every screen, one system.</h1>
+  <p>The full Examora experience organised by flow: entry, account, home, upload and review, the travel plan, exams and profile — including the empty, loading and error states. Frames are mobile-first at 375&nbsp;pt wide, with a wider-screen adaptation at the end. Sample content throughout; try the switches, slider and toggles inside the frames.</p>
+</header>
+
+<div class="fix-notes" aria-label="What changed from the reference screens">
+  <div class="fix-note"><h3>Backgrounds, calmed down</h3><p>No more saturated full-bleed yellow, peach and orange. Screens sit on warm cream and paper white; the reference colours survive as soft tints behind illustrations and as small accents.</p></div>
+  <div class="fix-note"><h3>One spacing rhythm</h3><p>Every screen uses the same 22&nbsp;pt side padding and a 4-point vertical scale, so headlines, cards and actions line up from frame to frame instead of drifting.</p></div>
+  <div class="fix-note"><h3>Type that doesn't shout</h3><p>Display headlines come down to 27&nbsp;pt, body text sits at a comfortable 15&nbsp;pt, and hierarchy comes from weight and colour — not size alone.</p></div>
+</div>
+
+<nav class="flow-nav" aria-label="Design file flows">
+  <a href="#system">Design system</a><a href="#entry">Entry &amp; onboarding</a><a href="#account">Account &amp; permissions</a>
+  <a href="#home">Home</a><a href="#upload">Upload &amp; review</a><a href="#plan">Success &amp; travel plan</a>
+  <a href="#exams">Exams</a><a href="#profile">Profile</a><a href="#states">System states</a><a href="#wide">Wider screens</a>
+</nav>
+
+<!-- ============ DESIGN SYSTEM ============ -->
+<section class="flow" id="system">
+  <div class="flow-head"><span class="no">00</span><h2>Design system</h2><p>The shared pieces every frame below is built from.</p></div>
+  <div class="comp-grid">
+    <div class="comp"><h3>Colour</h3><p>Sampled from the onboarding references, then softened. Dark brown carries text and primary actions; amber, peach and orange are accents, never full backgrounds.</p>
+      <div class="swatches">
+        <div class="swatch" style="background:#3a2113;color:#fdf6e9">Cocoa</div>
+        <div class="swatch" style="background:#fffdf8">Paper</div>
+        <div class="swatch" style="background:#fbf4e6">Cream</div>
+        <div class="swatch" style="background:#fbeecb">Marigold tint</div>
+        <div class="swatch" style="background:#e39a2d;color:#3a2113">Marigold</div>
+        <div class="swatch" style="background:#fbe7d2">Peach tint</div>
+        <div class="swatch" style="background:#dd6526;color:#fff">Tangerine</div>
+        <div class="swatch" style="background:#e6edda">Sage tint</div>
+      </div>
+    </div>
+    <div class="comp"><h3>Type scale</h3><p>Plus Jakarta Sans throughout — friendly and rounded like the references, set at calmer sizes.</p>
+      <div class="type-row"><b style="font-size:27px;letter-spacing:-.015em">Find the details</b><span>Display · 27</span></div>
+      <div class="type-row"><b style="font-size:20px">Your Exams</b><span>Screen title · 20</span></div>
+      <div class="type-row"><b style="font-size:16.5px">Next exam</b><span>Section · 16.5</span></div>
+      <div class="type-row"><span style="margin:0;font-size:15px;color:inherit;font-weight:400">Reporting time, gate rules and documents.</span><span>Body · 15</span></div>
+      <div class="type-row"><span style="margin:0;font-size:13px;color:#7a6350">Block C, Chandigarh University</span><span>Caption · 13</span></div>
+    </div>
+    <div class="comp"><h3>Buttons &amp; status</h3><p>One primary action per screen, 52&nbsp;pt tall, 16&nbsp;pt radius. Status is always a labelled pill, never colour alone.</p>
+      <button class="btn primary" type="button">Continue <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+      <div style="height:10px"></div>
+      <button class="btn soft" type="button">Maybe later</button>
+      <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
+        <span class="pill upcoming">Upcoming</span><span class="pill done">Completed</span>
+        <span class="pill safe">On time</span><span class="pill tight">Cutting it close</span><span class="pill late">Too late</span>
+      </div>
+    </div>
+    <div class="comp"><h3>Fields &amp; cards</h3><p>52&nbsp;pt fields with 1.5&nbsp;pt borders; amber focus ring; flagged fields get a warm wash plus a written note.</p>
+      <div class="field" style="margin-top:0"><label>Reporting time</label>
+        <div class="input-wrap"><input value="8:30 AM" aria-label="Reporting time sample"></div></div>
+      <div class="field flagged"><label>Gate closes</label>
+        <div class="input-wrap"><input value="9:15 AM" aria-label="Gate closes sample"></div>
+        <div class="flag-note"><svg class="ic sm"><use href="#i-flag"/></svg>Please double-check this one</div></div>
+    </div>
+    <div class="comp"><h3>Spacing</h3><p>22&nbsp;pt screen padding, 4-point steps inside: 8 between related lines, 16 between groups, 26 before a new section. Cards pad at 18&nbsp;pt.</p>
+      <div style="display:flex;align-items:flex-end;gap:10px;margin-top:6px" aria-hidden="true">
+        <i style="display:block;width:26px;height:8px;background:#e39a2d;border-radius:3px"></i>
+        <i style="display:block;width:26px;height:16px;background:#e39a2d;border-radius:3px"></i>
+        <i style="display:block;width:26px;height:26px;background:#e39a2d;border-radius:3px"></i>
+        <i style="display:block;width:26px;height:40px;background:#dd6526;border-radius:3px"></i>
+      </div>
+      <p style="margin-top:10px">8 · 16 · 26 · 40 — nothing in between, nothing improvised.</p>
+    </div>
+    <div class="comp"><h3>Illustration</h3><p>The cheerful outlined characters from onboarding, kept — but placed on soft tint panels inside the screen instead of flooding it.</p>
+      <div class="illus" style="background:var(--amber-tint);border-radius:18px;padding:14px">
+        <svg width="210" height="162" role="img" aria-label="Admit card in a folder with a clock and location pin"><use href="#ill-folder"/></svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 01 ENTRY ============ -->
+<section class="flow" id="entry">
+  <div class="flow-head"><span class="no">01</span><h2>Entry &amp; onboarding</h2><p>Splash, then three illustration-led slides. Same headlines as the references — calmer ground, smaller type, even spacing.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>1.1 Splash</b><span>App launch</span></div>
+      <div class="phone"><div class="splash">
+        <svg width="84" height="84" role="img" aria-label="Examora logo"><use href="#logo"/></svg>
+        <div class="wordmark">Examora</div>
+        <p class="tagline">Your calm, clear exam-day plan.</p>
+        <div class="load"><div class="progress-track"><i style="width:62%"></i></div></div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>1.2 Onboarding</b><span>Slide 1 of 3</span></div>
+      <div class="phone"><div class="screen">
+        <button class="skip" type="button">Skip</button>
+        <h2 class="display">Find the details that matter.</h2>
+        <p class="lede">Reporting time, gate rules and required documents — organised straight from your admit card.</p>
+        <div class="onboard-illus t1 illus"><svg width="252" height="194" role="img" aria-label="Smiling admit card in a folder with a clock, pin and checklist"><use href="#ill-folder"/></svg></div>
+        <div class="onboard-foot">
+          <div class="dots-nav" aria-label="Slide 1 of 3"><i class="on"></i><i></i><i></i></div>
+          <button class="btn primary" type="button" data-onboard-next>Continue <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>1.3 Onboarding</b><span>Slide 2 of 3</span></div>
+      <div class="phone"><div class="screen">
+        <button class="skip" type="button">Skip</button>
+        <h2 class="display">Your exam day, mapped out.</h2>
+        <p class="lede">One clear plan for when to leave, where to go and when to arrive.</p>
+        <div class="onboard-illus t2 illus"><svg width="252" height="194" role="img" aria-label="Exam-day bag packed with pencils, a water bottle and a checklist"><use href="#ill-bag"/></svg></div>
+        <div class="onboard-foot">
+          <div class="dots-nav" aria-label="Slide 2 of 3"><i></i><i class="on"></i><i></i></div>
+          <button class="btn primary" type="button" data-onboard-next>Continue <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>1.4 Onboarding</b><span>Slide 3 of 3</span></div>
+      <div class="phone"><div class="screen">
+        <button class="skip" type="button">Skip</button>
+        <h2 class="display">Nothing important left behind.</h2>
+        <p class="lede">A simple checklist and timely reminders for the things you need.</p>
+        <div class="onboard-illus t3 illus"><svg width="252" height="194" role="img" aria-label="Checklist clipboard with a calendar and pencil cup"><use href="#ill-checklist"/></svg></div>
+        <div class="onboard-foot">
+          <div class="dots-nav" aria-label="Slide 3 of 3"><i></i><i></i><i class="on"></i></div>
+          <button class="btn primary" type="button">Get started <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 02 ACCOUNT & PERMISSIONS ============ -->
+<section class="flow" id="account">
+  <div class="flow-head"><span class="no">02</span><h2>Account &amp; permissions</h2><p>Sign-in with a working mode switch, then two permission asks that are easy to decline.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>2.1 Sign in / Create account</b><span>Try the switch</span><span class="tag">Interactive</span></div>
+      <div class="phone"><div class="screen">
+        <div style="display:flex;align-items:center;gap:11px;margin-top:8px">
+          <svg width="40" height="40" role="img" aria-label="Examora logo"><use href="#logo"/></svg>
+          <div><div class="eyebrow-sm">Examora</div>
+          <div style="font-size:13px;color:var(--ink-2);font-weight:600">Your calm, clear exam-day plan</div></div>
+        </div>
+        <h2 class="display" style="margin-top:26px" id="auth-title">Welcome back</h2>
+        <p class="lede" id="auth-sub">Sign in to see your exam plans and reminders.</p>
+        <div class="segmented" style="margin-top:22px" role="tablist" aria-label="Account mode">
+          <button type="button" class="on" data-auth="signin" role="tab" aria-selected="true">Sign in</button>
+          <button type="button" data-auth="create" role="tab" aria-selected="false">Create account</button>
+        </div>
+        <form id="auth-form" novalidate>
+          <div class="field" id="auth-name-field" hidden>
+            <label for="auth-name">Full name</label>
+            <div class="input-wrap"><input id="auth-name" type="text" autocomplete="name" placeholder="e.g. Mood Sharma"></div>
+          </div>
+          <div class="field">
+            <label for="auth-email">Email</label>
+            <div class="input-wrap"><input id="auth-email" type="email" autocomplete="email" placeholder="you@university.edu" value="mood@university.edu"></div>
+          </div>
+          <div class="field">
+            <label for="auth-pass">Password</label>
+            <div class="input-wrap">
+              <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Your password" value="examday2027">
+              <button class="eye" type="button" id="auth-eye" aria-label="Show password"><svg class="ic"><use href="#i-eye"/></svg></button>
+            </div>
+            <div class="hint" id="auth-pass-hint" hidden>At least 8 characters. Something you'll remember on exam morning.</div>
+          </div>
+          <div style="text-align:right;margin-top:10px" id="auth-forgot">
+            <button type="button" style="font-size:13.5px;font-weight:700;color:var(--ink-2);min-height:36px">Forgot password?</button>
+          </div>
+          <button class="btn primary" type="submit" id="auth-submit" style="margin-top:14px">Sign in</button>
+        </form>
+        <div class="divider">or</div>
+        <button class="btn outline" type="button">
+          <span aria-hidden="true" style="font-weight:800;font-size:17px"><span style="color:#4285f4">G</span></span> Continue with Google
+        </button>
+        <p class="terms">By continuing you agree to Examora's <a href="#account">Terms</a> and <a href="#account">Privacy Policy</a>. Your admit cards stay yours — we only read what you upload.</p>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>2.2 Sign in</b><span>Validation + loading states</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div style="display:flex;align-items:center;gap:11px;margin-top:8px">
+          <svg width="40" height="40" aria-hidden="true"><use href="#logo"/></svg>
+          <div><div class="eyebrow-sm">Examora</div>
+          <div style="font-size:13px;color:var(--ink-2);font-weight:600">Your calm, clear exam-day plan</div></div>
+        </div>
+        <h2 class="display" style="margin-top:26px">Welcome back</h2>
+        <div class="segmented" style="margin-top:22px" aria-hidden="true">
+          <button type="button" class="on" tabindex="-1">Sign in</button><button type="button" tabindex="-1">Create account</button>
+        </div>
+        <div class="field error">
+          <label for="err-email">Email</label>
+          <div class="input-wrap"><input id="err-email" type="email" value="mood@university" aria-invalid="true"></div>
+          <div class="err"><svg class="ic sm"><use href="#i-alert"/></svg>That email looks incomplete — check for a missing “.edu” or “.com”.</div>
+        </div>
+        <div class="field error">
+          <label for="err-pass">Password</label>
+          <div class="input-wrap"><input id="err-pass" type="password" value="short" aria-invalid="true">
+            <button class="eye" type="button" aria-label="Show password"><svg class="ic"><use href="#i-eye"/></svg></button></div>
+          <div class="err"><svg class="ic sm"><use href="#i-alert"/></svg>Incorrect password. Try again, or reset it below.</div>
+        </div>
+        <div class="notice bad" style="margin-top:18px"><svg class="ic"><use href="#i-alert"/></svg>
+          <div><b>We couldn't sign you in.</b> Nothing is lost — your plans are saved to your account.</div></div>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button" disabled><span class="spinner"></span> Signing you in…</button>
+          <p class="terms">Loading state: the button keeps its size and label, so the layout never jumps.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>2.3 Permissions</b><span>Notifications · step 1 of 2</span></div>
+      <div class="phone"><div class="screen">
+        <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+          <div class="progress-track" style="flex:1"><i style="width:50%"></i></div>
+          <span style="font-size:12.5px;font-weight:800;color:var(--ink-3)">1 of 2</span>
+        </div>
+        <div class="illus" style="margin:34px 0 6px"><svg width="236" height="182" role="img" aria-label="Friendly reminder bell"><use href="#ill-bell"/></svg></div>
+        <h2 class="display" style="text-align:center">A nudge at the right moment</h2>
+        <p class="lede" style="text-align:center;max-width:300px;margin-left:auto;margin-right:auto">Allow notifications and Examora will remind you about deadlines, when it's time to leave, and your document checklist the night before.</p>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button">Allow notifications</button>
+          <div style="height:10px"></div>
+          <button class="btn soft" type="button">Maybe later</button>
+          <p class="terms">No pressure — you can turn these on any time in Profile.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>2.4 Permissions</b><span>Location · step 2 of 2</span></div>
+      <div class="phone"><div class="screen">
+        <div style="display:flex;align-items:center;gap:12px;margin-top:6px">
+          <div class="progress-track" style="flex:1"><i style="width:100%"></i></div>
+          <span style="font-size:12.5px;font-weight:800;color:var(--ink-3)">2 of 2</span>
+        </div>
+        <div class="illus" style="margin:34px 0 6px"><svg width="236" height="182" role="img" aria-label="Location pin marking the exam centre on a dotted route"><use href="#ill-pin"/></svg></div>
+        <h2 class="display" style="text-align:center">Know when to leave</h2>
+        <p class="lede" style="text-align:center;max-width:300px;margin-left:auto;margin-right:auto">With your location, Examora estimates travel time to your exam centre and recommends a departure time with room to spare.</p>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button">Allow location</button>
+          <div style="height:10px"></div>
+          <button class="btn soft" type="button">Maybe later</button>
+          <p class="terms">Without it, plans still work — you'll just set your own leaving time.</p>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 03 HOME ============ -->
+<section class="flow" id="home">
+  <div class="flow-head"><span class="no">03</span><h2>Home dashboard</h2><p>Three variants — first visit, an exam coming up, and all caught up. Bottom navigation stays put in all three.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>3.1 Home</b><span>First time · no exams yet</span></div>
+      <div class="phone" data-nav="home"><div class="screen">
+        <div class="greeting">
+          <div class="grow"><small>Thursday, 24 December</small><h2>Hi, Mood</h2></div>
+          <div class="avatar" aria-label="Mood's avatar">M</div>
+        </div>
+        <div class="illus" style="background:var(--amber-tint);border-radius:24px;padding:22px 10px 6px;margin-top:22px">
+          <svg width="226" height="174" role="img" aria-label="Admit card tucked into a folder, ready to be organised"><use href="#ill-folder"/></svg>
+        </div>
+        <h2 class="display" style="margin-top:24px;font-size:24px">Let's plan your first exam day.</h2>
+        <p class="lede">Add an admit card and Examora pulls out the reporting time, centre and documents — then builds your leaving-time plan.</p>
+        <div class="section-title"><h3>Quick actions</h3></div>
+        <div class="quick-actions">
+          <button class="quick" type="button"><span class="q-ic"><svg class="ic"><use href="#i-scan"/></svg></span>
+            <b>Scan Admit Card</b><span>Photo or PDF of one exam</span></button>
+          <button class="quick alt" type="button"><span class="q-ic"><svg class="ic"><use href="#i-cal"/></svg></span>
+            <b>Upload Date Sheet</b><span>Every exam in one go</span></button>
+        </div>
+        <p class="terms" style="margin-top:22px">Takes about a minute. You review everything before a plan is made.</p>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>3.2 Home</b><span>Upcoming exam</span></div>
+      <div class="phone tall" data-nav="home"><div class="screen">
+        <div class="greeting">
+          <div class="grow"><small>Thursday, 24 December</small><h2>Hi, Mood</h2></div>
+          <div class="avatar" aria-label="Mood's avatar">M</div>
+        </div>
+        <div class="countdown-card">
+          <div class="countdown-top">
+            <div class="ring" role="img" aria-label="6 days until your next exam">
+              <svg width="92" height="92" viewBox="0 0 92 92">
+                <circle cx="46" cy="46" r="40" fill="none" stroke="rgba(253,246,233,.18)" stroke-width="8"/>
+                <circle cx="46" cy="46" r="40" fill="none" stroke="#e39a2d" stroke-width="8" stroke-linecap="round"
+                  stroke-dasharray="251" stroke-dashoffset="150"/>
+              </svg>
+              <div class="ring-num"><b>6</b><span>days</span></div>
+            </div>
+            <div><h3>Data Structures<br>End-Semester Exam</h3>
+            <p>Leave by <b style="color:#fdf6e9">7:40 AM</b> on the day — we'll remind you the night before.</p></div>
+          </div>
+          <div class="count-units" aria-label="Countdown: 6 days, 4 hours, 12 minutes">
+            <div><b>06</b><span>Days</span></div><div><b>04</b><span>Hours</span></div>
+            <div><b>12</b><span>Mins</span></div><div><b>38</b><span>Secs</span></div>
+          </div>
+        </div>
+        <div class="card featured">
+          <span class="pill upcoming">Next exam</span>
+          <h3>Data Structures — End-Semester</h3>
+          <div class="meta-line">
+            <span><svg class="ic"><use href="#i-cal"/></svg>Thu, 8 Jan 2027</span>
+            <span><svg class="ic"><use href="#i-clock"/></svg>Report by 8:30 AM</span>
+            <span><svg class="ic"><use href="#i-pin"/></svg>Block C, Chandigarh University</span>
+          </div>
+          <button class="btn primary" type="button" style="margin-top:16px">View exam plan <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+        </div>
+        <div class="section-title"><h3>Quick actions</h3></div>
+        <div class="quick-actions">
+          <button class="quick" type="button"><span class="q-ic"><svg class="ic"><use href="#i-scan"/></svg></span>
+            <b>Scan Admit Card</b><span>Add another exam</span></button>
+          <button class="quick alt" type="button"><span class="q-ic"><svg class="ic"><use href="#i-cal"/></svg></span>
+            <b>Upload Date Sheet</b><span>Import a full schedule</span></button>
+        </div>
+        <div class="section-title"><h3>Coming up after that</h3><span>2 exams</span></div>
+        <div class="exam-row">
+          <div class="date-chip"><b>12</b><span>Jan</span></div>
+          <div class="grow"><h4>Database Management Systems</h4><p>Report 8:30 AM · Block C</p></div>
+          <span class="pill upcoming">Upcoming</span>
+        </div>
+        <div class="exam-row">
+          <div class="date-chip"><b>15</b><span>Jan</span></div>
+          <div class="grow"><h4>Operating Systems</h4><p>Report 1:00 PM · Block D</p></div>
+          <span class="pill upcoming">Upcoming</span>
+        </div>
+        <div class="section-title"><h3>Recently completed</h3></div>
+        <div class="exam-row">
+          <div class="date-chip"><b>18</b><span>Dec</span></div>
+          <div class="grow"><h4>Computer Networks — Mid-Sem</h4><p>Block C, Chandigarh University</p></div>
+          <span class="pill done">Completed</span>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>3.3 Home</b><span>No upcoming exams</span><span class="tag state">Empty state</span></div>
+      <div class="phone" data-nav="home"><div class="screen">
+        <div class="greeting">
+          <div class="grow"><small>Thursday, 24 December</small><h2>Hi, Mood</h2></div>
+          <div class="avatar" aria-label="Mood's avatar">M</div>
+        </div>
+        <div class="empty-state">
+          <div class="illus"><svg width="216" height="166" role="img" aria-label="Calendar with a reassuring tick"><use href="#ill-calendar"/></svg></div>
+          <h3>All caught up</h3>
+          <p>No exams on the horizon. When the next date sheet lands, add it here and we'll take it from there.</p>
+        </div>
+        <div class="quick-actions">
+          <button class="quick" type="button"><span class="q-ic"><svg class="ic"><use href="#i-scan"/></svg></span>
+            <b>Scan Admit Card</b><span>Photo or PDF of one exam</span></button>
+          <button class="quick alt" type="button"><span class="q-ic"><svg class="ic"><use href="#i-cal"/></svg></span>
+            <b>Upload Date Sheet</b><span>Every exam in one go</span></button>
+        </div>
+        <div class="section-title"><h3>Recently completed</h3><span>3 exams</span></div>
+        <div class="exam-row">
+          <div class="date-chip"><b>18</b><span>Dec</span></div>
+          <div class="grow"><h4>Computer Networks — Mid-Sem</h4><p>Block C, Chandigarh University</p></div>
+          <span class="pill done">Completed</span>
+        </div>
+        <div class="exam-row">
+          <div class="date-chip"><b>15</b><span>Dec</span></div>
+          <div class="grow"><h4>Discrete Mathematics — Mid-Sem</h4><p>Block C, Chandigarh University</p></div>
+          <span class="pill done">Completed</span>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 04 UPLOAD & REVIEW ============ -->
+<section class="flow" id="upload">
+  <div class="flow-head"><span class="no">04</span><h2>Upload &amp; review</h2><p>Adding an admit card, watching it being read, then checking every extracted detail before a plan exists.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>4.1 Scan Admit Card</b><span>Choose a file</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Scan Admit Card</h2></div>
+        <p class="lede">We'll read the reporting time, centre and documents from your admit card. You'll check everything before we make your plan.</p>
+        <div class="dropzone">
+          <div class="dz-ic"><svg class="ic lg"><use href="#i-upload"/></svg></div>
+          <h3>Drop your admit card here</h3>
+          <p>PDF, JPG or PNG, up to 10&nbsp;MB.<br>A clear, straight-on photo works best.</p>
+          <button class="btn primary small" type="button" style="min-width:190px">Choose a file</button>
+        </div>
+        <div class="notice info" style="margin-top:18px"><svg class="ic"><use href="#i-doc"/></svg>
+          <div><b>On your phone?</b> Tap “Choose a file” to take a photo or pick one from your gallery. On desktop, you can also drag the file in.</div></div>
+        <div class="sticky-cta">
+          <p class="terms">Your document is only used to build your exam plan.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>4.2 Scan Admit Card</b><span>Processing</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Scan Admit Card</h2></div>
+        <div class="card tint" style="margin-top:18px">
+          <div class="file-row">
+            <div class="file-ic"><svg class="ic lg"><use href="#i-doc"/></svg></div>
+            <div class="grow" style="flex:1;min-width:0"><h4>admit-card-dsa-jan2027.pdf</h4><p>PDF · 1.8 MB · 2 pages</p></div>
+            <span class="spinner dark" aria-hidden="true"></span>
+          </div>
+          <div class="progress-track" style="margin-top:18px"><i id="upload-bar" style="width:68%"></i></div>
+          <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px;font-weight:700">
+            <span id="upload-status">Reading reporting time and gate rules…</span><span id="upload-pct" style="color:var(--ink-3)">68%</span>
+          </div>
+        </div>
+        <ul class="check-list" style="margin-top:20px">
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>File received<small>admit-card-dsa-jan2027.pdf</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>Exam and centre found<small>Data Structures · Block C</small></div></li>
+          <li><span class="check-box" style="background:var(--amber-tint);color:#96650f"><svg class="ic"><use href="#i-clock"/></svg></span><div>Checking documents and instructions<small>This usually takes a few seconds</small></div></li>
+        </ul>
+        <div class="sticky-cta">
+          <button class="btn soft" type="button">Cancel</button>
+          <p class="terms">Status text updates as each part of the card is read — no silent spinner.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>4.3 Scan Admit Card</b><span>Couldn't read the file</span><span class="tag state">Error</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Scan Admit Card</h2></div>
+        <div class="card" style="margin-top:18px;border-color:#efc4b8">
+          <div class="file-row">
+            <div class="file-ic" style="background:var(--red-tint);color:var(--red)"><svg class="ic lg"><use href="#i-alert"/></svg></div>
+            <div style="flex:1;min-width:0"><h4>IMG_2041.jpg</h4><p>JPG · 4.2 MB</p></div>
+          </div>
+          <p style="margin:16px 0 0;font-size:14.5px;line-height:1.6;color:var(--ink-2)">
+            <b style="color:var(--ink)">This photo was too blurry to read.</b><br>
+            The reporting time and centre address weren't clear enough to trust. Try again in brighter light, holding the card flat and straight-on.</p>
+        </div>
+        <div class="notice info" style="margin-top:16px"><svg class="ic"><use href="#i-scan"/></svg>
+          <div>Tips: fill the frame with the card, avoid glare, and keep all four corners visible.</div></div>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button"><svg class="ic"><use href="#i-refresh"/></svg> Retry</button>
+          <div style="height:10px"></div>
+          <button class="btn soft" type="button">Choose a different file</button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>4.4 Review details</b><span>Verify before planning</span><span class="tag">Interactive</span></div>
+      <div class="phone tall"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Check your exam details</h2></div>
+        <p class="lede">Here's what we found on your admit card. Fix anything that looks off — your plan is built from this.</p>
+        <div class="notice warn" style="margin-top:16px"><svg class="ic"><use href="#i-alert"/></svg>
+          <div><b>Parts of this card were hard to read.</b> Fields marked “please double-check” were faint or partially covered.</div></div>
+
+        <div class="field"><label for="rv-title">Exam title</label>
+          <div class="input-wrap"><input id="rv-title" value="Data Structures — End-Semester Exam"></div></div>
+        <div class="two-col">
+          <div class="field"><label for="rv-date">Exam date</label>
+            <div class="input-wrap"><input id="rv-date" value="Thu, 8 Jan 2027"></div></div>
+          <div class="field"><label for="rv-start">Exam starts</label>
+            <div class="input-wrap"><input id="rv-start" value="9:30 AM"></div></div>
+          <div class="field"><label for="rv-report">Reporting time</label>
+            <div class="input-wrap"><input id="rv-report" value="8:30 AM"></div></div>
+          <div class="field flagged"><label for="rv-gate">Gate closes</label>
+            <div class="input-wrap"><input id="rv-gate" value="9:15 AM"></div>
+            <div class="flag-note"><svg class="ic sm"><use href="#i-flag"/></svg>Please double-check</div></div>
+        </div>
+        <div class="field"><label for="rv-centre">Exam centre</label>
+          <div class="input-wrap"><input id="rv-centre" value="Block C, Chandigarh University"></div></div>
+        <div class="field flagged"><label for="rv-address">Centre address</label>
+          <div class="input-wrap"><textarea id="rv-address">NH-05, Chandigarh–Ludhiana Highway, Gharuan, Mohali, Punjab 140413</textarea></div>
+          <div class="flag-note"><svg class="ic sm"><use href="#i-flag"/></svg>Please double-check the PIN code</div></div>
+        <div class="field"><label for="rv-gateinfo">Gate details</label>
+          <div class="input-wrap"><input id="rv-gateinfo" value="Entry through Gate 2 only; frisking at Block C entrance"></div></div>
+        <div class="field"><label for="rv-docs">Required documents</label>
+          <div class="input-wrap"><textarea id="rv-docs">Printed admit card, university ID card, one passport-size photo, transparent water bottle</textarea></div></div>
+        <div class="field"><label for="rv-inst">Instructions</label>
+          <div class="input-wrap"><textarea id="rv-inst">No phones, smartwatches or calculators. Reach the hall 15 minutes before the paper starts. Rough sheets will be provided.</textarea></div></div>
+
+        <div class="card tint" style="margin-top:22px">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <span class="q-ic" style="width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--orange-tint);color:var(--orange);flex:none"><svg class="ic"><use href="#i-pin"/></svg></span>
+            <div><h3 style="margin:2px 0 5px;font-size:15.5px;font-weight:800">Want a leaving-time plan?</h3>
+            <p style="margin:0;font-size:13.5px;line-height:1.55;color:var(--ink-2)">Share your location once and we'll estimate the journey to Block C and recommend when to leave.</p></div>
+          </div>
+          <button class="btn outline" type="button" id="share-loc" style="margin-top:15px"><svg class="ic"><use href="#i-gps"/></svg> Share my location</button>
+          <p id="share-loc-msg" style="display:none;margin:12px 0 0;font-size:13px;line-height:1.55;color:var(--ink-2)"></p>
+        </div>
+
+        <div style="margin-top:16px">
+          <button class="raw-toggle" type="button" id="raw-toggle" aria-expanded="false">
+            <svg class="ic"><use href="#i-doc"/></svg> Raw text from your document
+            <svg class="ic chev"><use href="#i-chev"/></svg></button>
+          <div class="raw-text" id="raw-text">CHANDIGARH UNIVERSITY
+END-SEMESTER EXAMINATION — JANUARY 2027
+ADMIT CARD
+
+Candidate: MOOD SHARMA
+Course: B.Tech CSE · Semester 5
+Subject: Data Structures (CST-301)
+Date: 08-01-2027 · Time: 09:30 AM – 12:30 PM
+Reporting time: 08:30 AM
+Gate closes: 09:15 AM (Gate 2 only)
+Centre: Block C, NH-05 Chandigarh–Ludhiana
+Highway, Gharuan, Mohali — 140413
+
+Carry: printed admit card, university ID,
+one passport-size photograph.
+Prohibited: mobile phones, smartwatches,
+calculators.</div>
+        </div>
+
+        <div class="sticky-cta">
+          <div class="notice bad" id="review-error" style="display:none;margin-bottom:12px"><svg class="ic"><use href="#i-alert"/></svg>
+            <div><b>Your plan couldn't be created.</b> Check your connection and try again — your edits are kept.</div></div>
+          <button class="btn primary" type="button" id="create-plan">Looks good, create plan <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+          <p class="terms">Persistent action — always in reach, however long the form gets. Tap it to see the submitting state.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>4.5 Review details</b><span>Location unavailable</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Check your exam details</h2></div>
+        <p class="lede">Everything else is ready — only the leaving-time estimate needs your location.</p>
+        <div class="card tint" style="margin-top:20px">
+          <div style="display:flex;gap:12px;align-items:flex-start">
+            <span style="width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--peach-tint);color:var(--orange);flex:none"><svg class="ic"><use href="#i-pin"/></svg></span>
+            <div><h3 style="margin:2px 0 5px;font-size:15.5px;font-weight:800">Location isn't available</h3>
+            <p style="margin:0;font-size:13.5px;line-height:1.6;color:var(--ink-2)">That's completely fine. Your exam, checklist and reminders will still be set up — we just can't estimate travel time or suggest when to leave. You can add your location later from the exam plan.</p></div>
+          </div>
+          <button class="btn outline" type="button" style="margin-top:15px"><svg class="ic"><use href="#i-refresh"/></svg> Try sharing again</button>
+        </div>
+        <div class="notice info" style="margin-top:16px"><svg class="ic"><use href="#i-clock"/></svg>
+          <div>Reporting is <b>8:30 AM</b> and the gate closes at <b>9:15 AM</b> — plan to arrive with time to spare.</div></div>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button" disabled><span class="spinner"></span> Creating your plan…</button>
+          <p class="terms">Submitting state for the same action.</p>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 05 SUCCESS & TRAVEL PLAN ============ -->
+<section class="flow" id="plan">
+  <div class="flow-head"><span class="no">05</span><h2>Success &amp; travel plan</h2><p>The reassuring confirmation, then the full exam-day plan with a leave-later slider to play with.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>5.1 Plan created</b><span>With travel estimate</span></div>
+      <div class="phone tall"><div class="screen">
+        <div style="text-align:center;margin-top:14px">
+          <div class="success-badge"><svg class="ic" style="width:38px;height:38px;stroke-width:2.4"><use href="#i-check"/></svg></div>
+          <h2 class="display" style="margin-top:20px;font-size:25px">You're all set, Mood.</h2>
+          <p class="lede" style="max-width:300px;margin-left:auto;margin-right:auto">Your Data Structures exam is organised — details, documents and reminders are in one place.</p>
+        </div>
+        <div class="depart-card" style="margin-top:24px">
+          <small>Leave home by</small>
+          <div class="big-time">7:40 AM</div>
+          <p>Thu, 8 Jan · about 35 minutes to Block C,<br>arriving with time to settle in.</p>
+          <div class="count-units" aria-label="Countdown to departure: 6 days, 3 hours, 22 minutes">
+            <div><b>06</b><span>Days</span></div><div><b>03</b><span>Hours</span></div><div><b>22</b><span>Mins</span></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3 style="margin:0;font-size:15.5px;font-weight:800">Your morning at a glance</h3>
+          <div class="milestone-bar" aria-hidden="true">
+            <i style="flex:35;background:var(--amber)"></i><i style="flex:15;background:var(--peach)"></i><i style="flex:45;background:var(--orange)"></i>
+          </div>
+          <div class="milestone-labels">
+            <div><b>7:40 AM</b>Leave home</div>
+            <div><b>8:30 AM</b>Reporting</div>
+            <div><b>9:15 AM</b>Gate closes</div>
+          </div>
+          <p style="margin:14px 0 0;font-size:13px;line-height:1.55;color:var(--ink-2)">35 min travel, then a 15-minute buffer before reporting. The gate shuts 45 minutes after reporting — no need to cut it close.</p>
+        </div>
+        <ul class="check-list" style="margin-top:8px">
+          <li><span class="check-box"><svg class="ic"><use href="#i-bell"/></svg></span><div>Reminders set<small>Night-before checklist at 8 PM, departure nudge at 7:25 AM</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-doc"/></svg></span><div>Documents listed<small>Admit card, university ID, passport photo</small></div></li>
+        </ul>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button">View Full Details <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>5.2 Plan created</b><span>No location shared</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div style="text-align:center;margin-top:14px">
+          <div class="success-badge"><svg class="ic" style="width:38px;height:38px;stroke-width:2.4"><use href="#i-check"/></svg></div>
+          <h2 class="display" style="margin-top:20px;font-size:25px">You're all set, Mood.</h2>
+          <p class="lede" style="max-width:300px;margin-left:auto;margin-right:auto">Your Data Structures exam is organised — details, documents and reminders are in one place.</p>
+        </div>
+        <div class="card tint" style="margin-top:24px;text-align:center;padding:24px 20px">
+          <span style="width:52px;height:52px;border-radius:16px;display:inline-grid;place-items:center;background:var(--peach-tint);color:var(--orange)"><svg class="ic lg"><use href="#i-pin"/></svg></span>
+          <h3 style="margin:14px 0 6px;font-size:16.5px;font-weight:800">No leaving time yet</h3>
+          <p style="margin:0;font-size:14px;line-height:1.6;color:var(--ink-2)">Without your location we can't estimate the journey to Block C. Reporting is <b style="color:var(--ink)">8:30 AM</b> and the gate closes at <b style="color:var(--ink)">9:15 AM</b> — add your location any time for a departure plan.</p>
+          <button class="btn outline small" type="button" style="margin-top:16px"><svg class="ic sm"><use href="#i-gps"/></svg> Share my location</button>
+        </div>
+        <ul class="check-list" style="margin-top:10px">
+          <li><span class="check-box"><svg class="ic"><use href="#i-bell"/></svg></span><div>Reminders set<small>Night-before checklist at 8 PM on 7 Jan</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-doc"/></svg></span><div>Documents listed<small>Admit card, university ID, passport photo</small></div></li>
+        </ul>
+        <div class="sticky-cta">
+          <button class="btn primary" type="button">View Full Details <svg class="ic arr"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>5.3 Exam detail &amp; travel plan</b><span>Full screen</span><span class="tag">Interactive</span></div>
+      <div class="phone tall"><div class="screen">
+        <div class="appbar">
+          <button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2 style="flex:1">Exam plan</h2>
+          <button class="icon-btn" type="button" aria-label="Share exam plan"><svg class="ic"><use href="#i-share"/></svg></button>
+        </div>
+        <div class="card tint" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <h3 style="margin:0;font-size:19px;font-weight:800;line-height:1.35">Data Structures —<br>End-Semester Exam</h3>
+            <span class="pill upcoming">Upcoming</span>
+          </div>
+          <div class="meta-line" style="margin-top:12px">
+            <span><svg class="ic"><use href="#i-cal"/></svg>Thu, 8 Jan 2027</span>
+            <span><svg class="ic"><use href="#i-clock"/></svg>Report 8:30 AM</span>
+            <span><svg class="ic"><use href="#i-doc"/></svg>Paper 9:30 AM – 12:30 PM</span>
+          </div>
+        </div>
+
+        <div class="section-title"><h3>Travel plan</h3><span>In 6 days</span></div>
+        <div class="depart-card">
+          <small>Recommended departure</small>
+          <div class="big-time">7:40 AM</div>
+          <p>35-minute journey · arriving around 8:15 AM,<br>15 minutes before reporting.</p>
+        </div>
+        <div class="stat-grid" style="margin-top:12px">
+          <div class="stat"><small>Journey</small><b>~35 min</b><span>12.4 km by road</span></div>
+          <div class="stat"><small>Predicted arrival</small><b>8:15 AM</b><span>15 min before reporting</span></div>
+        </div>
+        <ol class="timeline" style="margin-top:10px">
+          <li><span class="t-dot fill"><svg class="ic"><use href="#i-home"/></svg></span>
+            <div><h4>Leave home</h4><p>Documents checked the night before</p></div><span class="t-time">7:40 AM</span></li>
+          <li><span class="t-dot"><svg class="ic"><use href="#i-pin"/></svg></span>
+            <div><h4>Arrive at Block C</h4><p>Enter through Gate 2</p></div><span class="t-time">8:15 AM</span></li>
+          <li><span class="t-dot"><svg class="ic"><use href="#i-check"/></svg></span>
+            <div><h4>Reporting</h4><p>Frisking and seat allocation</p></div><span class="t-time">8:30 AM</span></li>
+          <li><span class="t-dot" style="border-color:var(--orange);color:var(--orange)"><svg class="ic"><use href="#i-x"/></svg></span>
+            <div><h4>Gate closes</h4><p>No entry after this time</p></div><span class="t-time">9:15 AM</span></li>
+        </ol>
+
+        <div class="card" style="margin-top:16px">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px">
+            <h3 style="margin:0;font-size:15.5px;font-weight:800">What if you leave later?</h3>
+            <button type="button" id="slider-reset" style="font-size:13px;font-weight:800;color:var(--orange);min-height:36px;padding:6px 2px">Reset</button>
+          </div>
+          <label for="leave-slider" style="font-size:13.5px;color:var(--ink-2);display:block;margin-top:6px">
+            Leaving at <b id="leave-time" style="color:var(--ink)">7:40 AM</b></label>
+          <input type="range" id="leave-slider" min="0" max="75" step="5" value="0"
+            aria-label="Minutes later than the recommended departure">
+          <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--ink-3);margin-top:-6px">
+            <span>7:40 AM</span><span>+75 min</span></div>
+          <div class="slider-result" style="margin-top:12px">
+            <div class="grow"><b id="slider-arrival">Arrive ~8:15 AM</b>
+              <p id="slider-note">Comfortably before reporting at 8:30 AM.</p></div>
+            <span class="pill safe" id="slider-pill">On time</span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;gap:12px;align-items:center">
+            <span style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--sage-tint);color:var(--sage);flex:none"><svg class="ic"><use href="#i-gps"/></svg></span>
+            <div style="flex:1"><h3 style="margin:0;font-size:15px;font-weight:800" id="gps-title">12.4 km from Block C</h3>
+              <p style="margin:2px 0 0;font-size:13px;color:var(--ink-2)" id="gps-sub">Location updated just now · about 35 min away</p></div>
+            <button class="icon-btn" type="button" id="gps-refresh" aria-label="Refresh distance"><svg class="ic"><use href="#i-refresh"/></svg></button>
+          </div>
+        </div>
+
+        <div class="section-title"><h3>Exam centre</h3></div>
+        <div class="card">
+          <h4 style="margin:0 0 5px;font-size:16px;font-weight:800">Block C, Chandigarh University</h4>
+          <p style="margin:0;font-size:13.5px;line-height:1.6;color:var(--ink-2)">NH-05, Chandigarh–Ludhiana Highway, Gharuan, Mohali, Punjab 140413</p>
+          <div class="meta-line" style="margin-top:11px">
+            <span><svg class="ic"><use href="#i-clock"/></svg>~35 min from home</span>
+            <span><svg class="ic"><use href="#i-flag"/></svg>Gate 2 entry</span>
+          </div>
+          <a class="btn outline" style="margin-top:15px" href="https://www.google.com/maps/search/?api=1&amp;query=Chandigarh+University+Block+C+Gharuan+Mohali" target="_blank" rel="noopener">
+            <svg class="ic"><use href="#i-pin"/></svg> Open in Google Maps</a>
+        </div>
+
+        <div class="section-title"><h3>Calendar</h3></div>
+        <div class="card">
+          <div style="display:flex;gap:12px;align-items:center">
+            <span style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--amber-tint);color:#96650f;flex:none"><svg class="ic"><use href="#i-cal"/></svg></span>
+            <div style="flex:1"><h4 style="margin:0;font-size:15px;font-weight:800">Thu, 8 Jan · 7:40 AM – 12:30 PM</h4>
+              <p style="margin:2px 0 0;font-size:13px;color:var(--ink-2)">Includes departure and reporting times</p></div>
+          </div>
+          <button class="btn outline" type="button" style="margin-top:15px"><svg class="ic"><use href="#i-plus"/></svg> Add to Google Calendar</button>
+        </div>
+
+        <div class="section-title"><h3>Documents to carry</h3><span>4 items</span></div>
+        <div class="card"><ul class="check-list">
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>Printed admit card<small>Colour or black-and-white, both accepted</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>University ID card</div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>One passport-size photo<small>Same as on the admit card</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>Transparent water bottle</div></li>
+        </ul></div>
+
+        <div class="section-title"><h3>Instructions</h3></div>
+        <div class="card"><ul class="check-list">
+          <li><span class="check-box" style="background:var(--orange-tint);color:var(--orange)"><svg class="ic"><use href="#i-x"/></svg></span><div>No phones, smartwatches or calculators<small>Leave them outside the hall</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>Be seated 15 minutes before the paper<small>By 9:15 AM at the latest</small></div></li>
+          <li><span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span><div>Rough sheets will be provided</div></li>
+        </ul></div>
+
+        <div class="section-title"><h3>Reminders</h3><span id="reminder-count">2 set</span></div>
+        <div class="card">
+          <div id="reminder-list">
+            <div class="reminder-row"><span class="r-ic"><svg class="ic"><use href="#i-bell"/></svg></span>
+              <div style="flex:1"><h4>Pack documents tonight</h4><p>Wed, 7 Jan · 8:00 PM</p></div></div>
+            <div class="reminder-row"><span class="r-ic"><svg class="ic"><use href="#i-bell"/></svg></span>
+              <div style="flex:1"><h4>Time to leave soon</h4><p>Thu, 8 Jan · 7:25 AM</p></div></div>
+          </div>
+          <form class="add-reminder" id="add-reminder">
+            <div class="input-wrap"><input id="reminder-input" type="text" placeholder="Add a reminder…" aria-label="New reminder text"></div>
+            <button class="btn primary small" type="submit" style="width:auto;min-height:48px">Add</button>
+          </form>
+          <p style="margin:11px 0 0;font-size:12.5px;color:var(--ink-3)">New reminders default to the evening before. Try adding one.</p>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>5.4 Exam detail</b><span>Loading</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2 style="flex:1">Exam plan</h2>
+          <button class="icon-btn" type="button" aria-label="Share exam plan"><svg class="ic"><use href="#i-share"/></svg></button></div>
+        <div aria-label="Loading exam plan" style="margin-top:16px">
+          <div class="skeleton" style="height:118px;border-radius:20px"></div>
+          <div class="skeleton" style="height:22px;width:45%;margin-top:26px"></div>
+          <div class="skeleton" style="height:150px;border-radius:24px;margin-top:14px"></div>
+          <div class="skeleton" style="height:74px;border-radius:16px;margin-top:12px"></div>
+          <div class="skeleton" style="height:74px;border-radius:16px;margin-top:10px"></div>
+        </div>
+        <p class="terms" style="margin-top:24px">Skeleton keeps the real layout's shape, so nothing jumps when the plan arrives.</p>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>5.5 Exam detail</b><span>Exam not found</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Exam plan</h2></div>
+        <div class="state-center">
+          <div class="illus"><svg width="216" height="166" role="img" aria-label="Signpost pointing both ways"><use href="#ill-signpost"/></svg></div>
+          <h3>We can't find that exam</h3>
+          <p>It may have been deleted, or the link is out of date. Your other exams are safe.</p>
+          <button class="btn primary" type="button">Back to your exams</button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>5.6 Travel plan</b><span>Location unavailable</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2 style="flex:1">Exam plan</h2>
+          <button class="icon-btn" type="button" aria-label="Share exam plan"><svg class="ic"><use href="#i-share"/></svg></button></div>
+        <div class="card tint" style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+            <h3 style="margin:0;font-size:18px;font-weight:800;line-height:1.35">Data Structures —<br>End-Semester Exam</h3>
+            <span class="pill upcoming">Upcoming</span>
+          </div>
+          <div class="meta-line" style="margin-top:12px">
+            <span><svg class="ic"><use href="#i-cal"/></svg>Thu, 8 Jan 2027</span>
+            <span><svg class="ic"><use href="#i-clock"/></svg>Report 8:30 AM</span>
+          </div>
+        </div>
+        <div class="section-title"><h3>Travel plan</h3></div>
+        <div class="card" style="text-align:center;padding:26px 20px">
+          <span style="width:52px;height:52px;border-radius:16px;display:inline-grid;place-items:center;background:var(--peach-tint);color:var(--orange)"><svg class="ic lg"><use href="#i-gps"/></svg></span>
+          <h3 style="margin:14px 0 6px;font-size:16.5px;font-weight:800">We don't know where you're starting from</h3>
+          <p style="margin:0;font-size:14px;line-height:1.6;color:var(--ink-2)">Share your location to get a recommended departure time and live distance to Block C. Until then, aim to arrive before <b style="color:var(--ink)">8:30 AM</b> reporting.</p>
+          <button class="btn primary small" type="button" style="margin-top:17px;min-width:200px">Share my location</button>
+          <div><button type="button" style="font-size:13.5px;font-weight:700;color:var(--ink-2);min-height:40px;margin-top:6px">Retry GPS</button></div>
+        </div>
+        <ol class="timeline" style="margin-top:14px">
+          <li><span class="t-dot"><svg class="ic"><use href="#i-check"/></svg></span>
+            <div><h4>Reporting</h4><p>Frisking and seat allocation</p></div><span class="t-time">8:30 AM</span></li>
+          <li><span class="t-dot" style="border-color:var(--orange);color:var(--orange)"><svg class="ic"><use href="#i-x"/></svg></span>
+            <div><h4>Gate closes</h4><p>No entry after this time</p></div><span class="t-time">9:15 AM</span></li>
+        </ol>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 06 EXAMS ============ -->
+<section class="flow" id="exams">
+  <div class="flow-head"><span class="no">06</span><h2>Exams list &amp; history</h2><p>Everything organised, grouped by what's ahead and what's done. Sorting and delete both work in the frame.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>6.1 Your Exams</b><span>Grouped list</span><span class="tag">Interactive</span></div>
+      <div class="phone tall" data-nav="exams"><div class="screen">
+        <h2 class="display" style="font-size:24px;margin-top:8px">Your Exams</h2>
+        <p class="lede" style="margin-top:6px">3 upcoming · 2 completed</p>
+        <div class="chips" style="margin-top:18px" role="group" aria-label="Sort exams">
+          <button class="chip on" type="button" data-sort="date">Nearest Date</button>
+          <button class="chip" type="button" data-sort="upload">Latest Upload</button>
+          <button class="chip" type="button" data-sort="az">A–Z</button>
+        </div>
+        <div class="section-title"><h3>Upcoming</h3><span>3</span></div>
+        <div id="upcoming-list">
+          <div class="exam-row" data-date="2027-01-08" data-upload="2026-12-23" data-name="Data Structures">
+            <div class="date-chip"><b>8</b><span>Jan</span></div>
+            <div class="grow"><h4>Data Structures — End-Semester</h4><p>Block C, Chandigarh University</p></div>
+            <span class="pill upcoming">Upcoming</span>
+            <button class="delete-btn" type="button" aria-label="Delete Data Structures exam" data-delete="Data Structures — End-Semester"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+          </div>
+          <div class="exam-row" data-date="2027-01-12" data-upload="2026-12-22" data-name="Database Management Systems">
+            <div class="date-chip"><b>12</b><span>Jan</span></div>
+            <div class="grow"><h4>Database Management Systems</h4><p>Block C, Chandigarh University</p></div>
+            <span class="pill upcoming">Upcoming</span>
+            <button class="delete-btn" type="button" aria-label="Delete Database Management Systems exam" data-delete="Database Management Systems"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+          </div>
+          <div class="exam-row" data-date="2027-01-15" data-upload="2026-12-24" data-name="Operating Systems">
+            <div class="date-chip"><b>15</b><span>Jan</span></div>
+            <div class="grow"><h4>Operating Systems</h4><p>Block D, Chandigarh University</p></div>
+            <span class="pill upcoming">Upcoming</span>
+            <button class="delete-btn" type="button" aria-label="Delete Operating Systems exam" data-delete="Operating Systems"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+        <div class="section-title"><h3>Completed</h3><span>2</span></div>
+        <div>
+          <div class="exam-row">
+            <div class="date-chip"><b>18</b><span>Dec</span></div>
+            <div class="grow"><h4>Computer Networks — Mid-Sem</h4><p>Block C, Chandigarh University</p></div>
+            <span class="pill done">Completed</span>
+            <button class="delete-btn" type="button" aria-label="Delete Computer Networks exam" data-delete="Computer Networks — Mid-Sem"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+          </div>
+          <div class="exam-row">
+            <div class="date-chip"><b>15</b><span>Dec</span></div>
+            <div class="grow"><h4>Discrete Mathematics — Mid-Sem</h4><p>Block C, Chandigarh University</p></div>
+            <span class="pill done">Completed</span>
+            <button class="delete-btn" type="button" aria-label="Delete Discrete Mathematics exam" data-delete="Discrete Mathematics — Mid-Sem"><svg class="ic sm"><use href="#i-trash"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-backdrop" id="delete-dialog" hidden>
+        <div class="dialog" role="alertdialog" aria-labelledby="delete-title" aria-describedby="delete-desc">
+          <h3 id="delete-title">Delete this exam?</h3>
+          <p id="delete-desc">“<span id="delete-name"></span>” and its reminders will be removed. This can't be undone.</p>
+          <div class="row">
+            <button class="btn soft" type="button" id="delete-cancel">Keep it</button>
+            <button class="btn danger" type="button" id="delete-confirm">Delete</button>
+          </div>
+        </div>
+      </div>
+      <div class="toast" id="exams-toast"><svg class="ic sm"><use href="#i-check"/></svg><span>Exam deleted.</span></div>
+      </div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>6.2 Your Exams</b><span>Nothing here yet</span><span class="tag state">Empty state</span></div>
+      <div class="phone" data-nav="exams"><div class="screen">
+        <h2 class="display" style="font-size:24px;margin-top:8px">Your Exams</h2>
+        <div class="state-center">
+          <div class="illus"><svg width="216" height="166" role="img" aria-label="Blank calendar waiting for its first exam"><use href="#ill-calendar"/></svg></div>
+          <h3>No exams yet</h3>
+          <p>When you add an admit card or date sheet, your exams and their plans will live here.</p>
+          <button class="btn primary" type="button">Go to Home</button>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 07 PROFILE ============ -->
+<section class="flow" id="profile">
+  <div class="flow-head"><span class="no">07</span><h2>Profile &amp; preferences</h2><p>Notification habits, reminder intensity and account actions — destructive ones always ask first.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>7.1 Profile</b><span>Preferences</span><span class="tag">Interactive</span></div>
+      <div class="phone tall" data-nav="profile"><div class="screen">
+        <h2 class="display" style="font-size:24px;margin-top:8px">Profile</h2>
+        <div class="card tint" style="margin-top:18px">
+          <div style="display:flex;gap:14px;align-items:center">
+            <div class="avatar" style="width:56px;height:56px;font-size:20px">M</div>
+            <div style="flex:1;min-width:0">
+              <h3 style="margin:0;font-size:17px;font-weight:800">Mood Sharma</h3>
+              <p style="margin:2px 0 0;font-size:13.5px;color:var(--ink-2)">mood@university.edu</p>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px">
+            <div class="stat" style="flex:1;background:var(--paper)"><small>Exams organised</small><b>5</b></div>
+            <div class="stat" style="flex:1;background:var(--paper)"><small>Upcoming</small><b>3</b></div>
+          </div>
+        </div>
+
+        <div class="section-title"><h3>Reminders</h3></div>
+        <div class="card">
+          <div class="profile-row" style="padding-top:2px">
+            <div class="grow"><h4>Notifications</h4>
+              <p>Deadlines, departure nudges and the night-before document checklist.</p></div>
+            <button class="switch" type="button" role="switch" aria-checked="true" id="notif-switch" aria-label="Notifications"></button>
+          </div>
+          <div style="padding-top:16px">
+            <h4 style="margin:0 0 4px;font-size:15px;font-weight:800">How much reminding?</h4>
+            <p style="margin:0 0 13px;font-size:13px;color:var(--ink-2);line-height:1.55" id="intensity-copy">Relaxed: one reminder the evening before, one when it's time to leave.</p>
+            <div class="segmented" role="group" aria-label="Reminder intensity">
+              <button type="button" class="on" data-intensity="relaxed">Relaxed</button>
+              <button type="button" data-intensity="nervous">Nervous</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title"><h3>Appearance</h3></div>
+        <div class="card">
+          <div class="profile-row" style="padding:2px 0">
+            <span style="width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--amber-tint);color:#96650f;flex:none"><svg class="ic"><use href="#i-moon"/></svg></span>
+            <div class="grow"><h4>Theme</h4><p>Warm cream in the day, easy on the eyes at night.</p></div>
+            <button type="button" id="appearance-btn" style="display:flex;align-items:center;gap:4px;font-size:14px;font-weight:800;color:var(--ink-2);min-height:44px;padding:8px 2px">
+              <span id="appearance-value">System</span><svg class="ic sm"><use href="#i-chev"/></svg></button>
+          </div>
+        </div>
+
+        <div class="section-title"><h3>Account</h3></div>
+        <button class="btn outline" type="button" id="signout-btn"><svg class="ic"><use href="#i-logout"/></svg> Sign out</button>
+        <div style="height:10px"></div>
+        <button class="btn" type="button" id="delete-account-btn"
+          style="width:100%;background:var(--red-tint);color:var(--red);border:1.5px solid #efc4b8">
+          <svg class="ic"><use href="#i-trash"/></svg> Delete Account</button>
+        <p class="terms">Deleting removes your exams, plans and uploaded documents permanently.</p>
+      </div>
+      <div class="dialog-backdrop" id="account-dialog" hidden>
+        <div class="dialog" role="alertdialog" aria-labelledby="account-title" aria-describedby="account-desc">
+          <h3 id="account-title">Sign out?</h3>
+          <p id="account-desc">Your exam plans stay saved to your account — just sign back in to see them.</p>
+          <div class="row">
+            <button class="btn soft" type="button" id="account-cancel">Stay</button>
+            <button class="btn primary" type="button" id="account-confirm" style="width:auto">Sign out</button>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>7.2 Delete account</b><span>Confirmation</span><span class="tag state">State</span></div>
+      <div class="phone" data-nav="profile"><div class="screen" aria-hidden="true">
+        <h2 class="display" style="font-size:24px;margin-top:8px">Profile</h2>
+        <div class="card tint" style="margin-top:18px">
+          <div style="display:flex;gap:14px;align-items:center">
+            <div class="avatar" style="width:56px;height:56px;font-size:20px">M</div>
+            <div><h3 style="margin:0;font-size:17px;font-weight:800">Mood Sharma</h3>
+            <p style="margin:2px 0 0;font-size:13.5px;color:var(--ink-2)">mood@university.edu</p></div>
+          </div>
+        </div>
+        <div class="skeleton" style="height:150px;border-radius:20px;margin-top:18px"></div>
+        <div class="skeleton" style="height:92px;border-radius:20px;margin-top:14px"></div>
+      </div>
+      <div class="dialog-backdrop">
+        <div class="dialog" role="alertdialog" aria-label="Delete your account confirmation">
+          <span style="width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--red-tint);color:var(--red);margin-bottom:14px"><svg class="ic lg"><use href="#i-trash"/></svg></span>
+          <h3>Delete your account?</h3>
+          <p>This permanently removes your 5 organised exams, reminders and uploaded admit cards. There's no undo, and we'd be sad to see you go.</p>
+          <div class="row">
+            <button class="btn soft" type="button">Keep my account</button>
+            <button class="btn danger" type="button">Delete</button>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 08 SYSTEM STATES ============ -->
+<section class="flow" id="states">
+  <div class="flow-head"><span class="no">08</span><h2>Shared system states</h2><p>Reusable patterns so no screen ever dead-ends: loading, not found, network failure and empty lists.</p></div>
+  <div class="frames">
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>8.1 Loading</b><span>Brand mark + progress</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="splash">
+        <svg width="72" height="72" role="img" aria-label="Examora logo"><use href="#logo"/></svg>
+        <div class="wordmark" style="font-size:28px">Examora</div>
+        <p class="tagline" style="font-size:14.5px">Loading your exam plans…</p>
+        <div class="load"><div class="progress-track"><i style="width:45%"></i></div></div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>8.2 Not found</b><span>Broken or old link</span><span class="tag state">State</span></div>
+      <div class="phone"><div class="screen">
+        <div class="state-center">
+          <div class="illus"><svg width="216" height="166" role="img" aria-label="Signpost pointing both ways"><use href="#ill-signpost"/></svg></div>
+          <h3>This page wandered off</h3>
+          <p>The link may be old, or the exam it pointed to has been deleted.</p>
+          <button class="btn primary" type="button">Go to Home</button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>8.3 Network failure</b><span>Offline or service down</span><span class="tag state">Error</span></div>
+      <div class="phone"><div class="screen">
+        <div class="state-center">
+          <div class="illus"><svg width="216" height="166" role="img" aria-label="Rain cloud, for a connection that isn't cooperating"><use href="#ill-cloud"/></svg></div>
+          <h3>We can't reach Examora</h3>
+          <p>Your saved plans are still on this device. Check your connection, then try again.</p>
+          <button class="btn primary" type="button"><svg class="ic"><use href="#i-refresh"/></svg> Retry</button>
+          <button type="button" style="font-size:14px;font-weight:700;color:var(--ink-2);min-height:44px;margin-top:8px">View saved exams offline</button>
+        </div>
+      </div></div>
+    </div>
+
+    <div class="frame-wrap">
+      <div class="frame-label"><b>8.4 Empty list</b><span>Reusable pattern</span><span class="tag state">Empty state</span></div>
+      <div class="phone"><div class="screen">
+        <div class="appbar"><button class="icon-btn" type="button" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <h2>Reminders</h2></div>
+        <div class="state-center">
+          <div class="illus"><svg width="216" height="166" role="img" aria-label="Quiet reminder bell"><use href="#ill-bell"/></svg></div>
+          <h3>No reminders yet</h3>
+          <p>Add an exam and we'll suggest reminders for packing, leaving and reporting.</p>
+          <button class="btn primary" type="button">Scan an admit card</button>
+        </div>
+      </div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ============ 09 WIDER SCREENS ============ -->
+<section class="flow" id="wide">
+  <div class="flow-head"><span class="no">09</span><h2>Wider-screen adaptation</h2><p>Same components, more room: bottom navigation becomes a top bar, and home splits into a plan column plus a supporting column.</p></div>
+  <div class="frame-label"><b>9.1 Home</b><span>Tablet / desktop · 1024 pt and up</span></div>
+  <div class="wide-frame">
+    <div class="wide-top">
+      <span class="wordmark-sm"><svg width="34" height="34" aria-hidden="true"><use href="#logo"/></svg> Examora</span>
+      <nav aria-label="Primary">
+        <button type="button" class="on">Home</button><button type="button">Exams</button><button type="button">Profile</button>
+      </nav>
+      <div class="avatar" aria-label="Mood's avatar">M</div>
+    </div>
+    <div class="wide-body">
+      <div>
+        <h2>Hi, Mood</h2>
+        <p style="margin:0;font-size:14.5px;color:var(--ink-2)">Thursday, 24 December · your next exam is in 6 days.</p>
+        <div class="countdown-card">
+          <div class="countdown-top">
+            <div class="ring" role="img" aria-label="6 days until your next exam">
+              <svg width="92" height="92" viewBox="0 0 92 92">
+                <circle cx="46" cy="46" r="40" fill="none" stroke="rgba(253,246,233,.18)" stroke-width="8"/>
+                <circle cx="46" cy="46" r="40" fill="none" stroke="#e39a2d" stroke-width="8" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="150"/>
+              </svg>
+              <div class="ring-num"><b>6</b><span>days</span></div>
+            </div>
+            <div><h3>Data Structures — End-Semester Exam</h3>
+            <p>Thu, 8 Jan · report by 8:30 AM at Block C. Leave home by 7:40 AM.</p></div>
+          </div>
+          <div class="count-units"><div><b>06</b><span>Days</span></div><div><b>04</b><span>Hours</span></div><div><b>12</b><span>Mins</span></div><div><b>38</b><span>Secs</span></div></div>
+        </div>
+        <div class="card featured">
+          <span class="pill upcoming">Next exam</span>
+          <h3>Data Structures — End-Semester</h3>
+          <div class="meta-line">
+            <span><svg class="ic"><use href="#i-cal"/></svg>Thu, 8 Jan 2027</span>
+            <span><svg class="ic"><use href="#i-clock"/></svg>Report by 8:30 AM</span>
+            <span><svg class="ic"><use href="#i-pin"/></svg>Block C, Chandigarh University</span>
+          </div>
+          <button class="btn primary small" type="button" style="margin-top:16px">View exam plan <svg class="ic"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div>
+      <div>
+        <div class="quick-actions" style="grid-template-columns:1fr">
+          <button class="quick" type="button"><span class="q-ic"><svg class="ic"><use href="#i-scan"/></svg></span>
+            <b>Scan Admit Card</b><span>Drop a PDF anywhere on this page, or choose a file</span></button>
+          <button class="quick alt" type="button"><span class="q-ic"><svg class="ic"><use href="#i-cal"/></svg></span>
+            <b>Upload Date Sheet</b><span>Import a full schedule in one go</span></button>
+        </div>
+        <div class="section-title"><h3>Coming up</h3><span>2 more</span></div>
+        <div class="exam-row">
+          <div class="date-chip"><b>12</b><span>Jan</span></div>
+          <div class="grow"><h4>Database Management Systems</h4><p>Report 8:30 AM · Block C</p></div>
+          <span class="pill upcoming">Upcoming</span>
+        </div>
+        <div class="exam-row">
+          <div class="date-chip"><b>15</b><span>Jan</span></div>
+          <div class="grow"><h4>Operating Systems</h4><p>Report 1:00 PM · Block D</p></div>
+          <span class="pill upcoming">Upcoming</span>
+        </div>
+        <div class="section-title"><h3>Recently completed</h3></div>
+        <div class="exam-row">
+          <div class="date-chip"><b>18</b><span>Dec</span></div>
+          <div class="grow"><h4>Computer Networks — Mid-Sem</h4><p>Block C, Chandigarh University</p></div>
+          <span class="pill done">Completed</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="wide-note">Between phone and desktop nothing is redesigned — the countdown, exam cards and quick actions are the same components, reflowed. Review and exam-detail forms cap at a readable column width with the primary action pinned to the bottom of the viewport, and the upload dropzone accepts drag-and-drop anywhere on the page.</p>
+</section>
+
+<footer class="board-foot">
+  Examora design file — sample content for review. The warm character of the original onboarding (cocoa-brown actions, marigold/peach/tangerine family, outlined illustrations, rounded controls) is kept; saturated full-screen backgrounds, oversized headlines and uneven spacing are not.
+</footer>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  /* status bars + bottom navigation, injected so frames stay consistent */
+  document.querySelectorAll(".phone").forEach(function(phone){
+    var bar=document.createElement("div");
+    bar.className="statusbar"; bar.setAttribute("aria-hidden","true");
+    bar.innerHTML='<span>9:41</span><span class="dots"><i></i><i></i><i></i></span>';
+    phone.insertBefore(bar,phone.firstChild);
+    var nav=phone.getAttribute("data-nav");
+    if(nav){
+      var items=[["home","Home","#i-home"],["exams","Exams","#i-cal"],["profile","Profile","#i-user"]];
+      var el=document.createElement("nav");
+      el.className="bottom-nav"; el.setAttribute("aria-label","Primary");
+      el.innerHTML=items.map(function(it){
+        return '<button type="button" class="'+(it[0]===nav?"on":"")+'"'+(it[0]===nav?' aria-current="page"':"")+
+          '><span class="nav-ic"><svg class="ic"><use href="'+it[2]+'"/></svg></span>'+it[1]+"</button>";
+      }).join("");
+      phone.appendChild(el);
+    }
+  });
+
+  /* onboarding continue scrolls to the next slide frame */
+  document.querySelectorAll("[data-onboard-next]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      var wrap=btn.closest(".frame-wrap"), next=wrap && wrap.nextElementSibling;
+      if(next) next.scrollIntoView({behavior:"smooth",block:"center"});
+    });
+  });
+
+  /* auth switch + password visibility + submit loading */
+  var authTitle=document.getElementById("auth-title"), authSub=document.getElementById("auth-sub"),
+      authSubmit=document.getElementById("auth-submit"), nameField=document.getElementById("auth-name-field"),
+      forgot=document.getElementById("auth-forgot"), passHint=document.getElementById("auth-pass-hint");
+  document.querySelectorAll("[data-auth]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      document.querySelectorAll("[data-auth]").forEach(function(b){
+        b.classList.toggle("on",b===btn); b.setAttribute("aria-selected",b===btn?"true":"false");
+      });
+      var create=btn.getAttribute("data-auth")==="create";
+      authTitle.textContent=create?"Create your account":"Welcome back";
+      authSub.textContent=create?"A minute now, a calmer exam morning later.":"Sign in to see your exam plans and reminders.";
+      authSubmit.textContent=create?"Create account":"Sign in";
+      nameField.hidden=!create; forgot.style.display=create?"none":""; passHint.hidden=!create;
+    });
+  });
+  var eye=document.getElementById("auth-eye"), pass=document.getElementById("auth-pass");
+  if(eye) eye.addEventListener("click",function(){
+    var show=pass.type==="password";
+    pass.type=show?"text":"password";
+    eye.setAttribute("aria-label",show?"Hide password":"Show password");
+    eye.querySelector("use").setAttribute("href",show?"#i-eye-off":"#i-eye");
+  });
+  var authForm=document.getElementById("auth-form");
+  if(authForm) authForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var label=authSubmit.textContent;
+    authSubmit.disabled=true;
+    authSubmit.innerHTML='<span class="spinner"></span> '+(label==="Sign in"?"Signing you in…":"Creating your account…");
+    setTimeout(function(){ authSubmit.disabled=false; authSubmit.textContent=label; },1400);
+  });
+
+  /* upload processing: progress + rotating status */
+  var bar=document.getElementById("upload-bar"), pct=document.getElementById("upload-pct"),
+      status=document.getElementById("upload-status");
+  if(bar){
+    var steps=[[18,"Uploading your admit card…"],[42,"Finding the exam and centre…"],
+      [68,"Reading reporting time and gate rules…"],[86,"Checking documents and instructions…"],
+      [100,"Almost there — preparing your review…"]];
+    var i=2;
+    setInterval(function(){
+      i=(i+1)%steps.length;
+      bar.style.width=steps[i][0]+"%"; pct.textContent=steps[i][0]+"%"; status.textContent=steps[i][1];
+    },2200);
+  }
+
+  /* review: location fallback, raw text, create-plan states */
+  var shareLoc=document.getElementById("share-loc"), shareMsg=document.getElementById("share-loc-msg");
+  if(shareLoc) shareLoc.addEventListener("click",function(){
+    shareMsg.style.display="block";
+    shareMsg.innerHTML="<b>Location isn't available right now.</b> No problem — your plan will still be created with reporting and gate times; you can add a leaving time later.";
+  });
+  var rawToggle=document.getElementById("raw-toggle"), rawText=document.getElementById("raw-text");
+  if(rawToggle) rawToggle.addEventListener("click",function(){
+    var open=rawText.classList.toggle("open");
+    rawToggle.setAttribute("aria-expanded",open?"true":"false");
+  });
+  var createPlan=document.getElementById("create-plan"), reviewError=document.getElementById("review-error");
+  if(createPlan) createPlan.addEventListener("click",function(){
+    reviewError.style.display="none";
+    createPlan.disabled=true;
+    createPlan.innerHTML='<span class="spinner"></span> Creating your plan…';
+    setTimeout(function(){
+      createPlan.disabled=false;
+      createPlan.innerHTML='Looks good, create plan <svg class="ic arr"><use href="#i-arrow"/></svg>';
+      reviewError.style.display="flex";
+    },1300);
+  });
+
+  /* leave-later slider: depart 7:40 + n, 35 min journey */
+  var slider=document.getElementById("leave-slider");
+  function fmt(mins){
+    var h=Math.floor(mins/60), m=mins%60, ap=h>=12?"PM":"AM";
+    var hh=h%12; if(hh===0) hh=12;
+    return hh+":"+(m<10?"0":"")+m+" "+ap;
+  }
+  function updateSlider(){
+    var later=parseInt(slider.value,10), depart=460+later, arrive=depart+35;
+    document.getElementById("leave-time").textContent=fmt(depart);
+    document.getElementById("slider-arrival").textContent="Arrive ~"+fmt(arrive);
+    var pill=document.getElementById("slider-pill"), note=document.getElementById("slider-note");
+    if(arrive<=510){ pill.className="pill safe"; pill.textContent="On time";
+      note.textContent="Comfortably before reporting at 8:30 AM."; }
+    else if(arrive<555){ pill.className="pill tight"; pill.textContent="Cutting it close";
+      note.textContent="After reporting, but before the gate closes at 9:15 AM. Risky if traffic is bad."; }
+    else { pill.className="pill late"; pill.textContent="Too late";
+      note.textContent="The gate closes at 9:15 AM — you'd miss the exam."; }
+  }
+  if(slider){
+    slider.addEventListener("input",updateSlider); updateSlider();
+    document.getElementById("slider-reset").addEventListener("click",function(){
+      slider.value=0; updateSlider();
+    });
+  }
+
+  /* GPS refresh */
+  var gpsBtn=document.getElementById("gps-refresh");
+  if(gpsBtn) gpsBtn.addEventListener("click",function(){
+    var sub=document.getElementById("gps-sub");
+    sub.textContent="Refreshing your distance…";
+    setTimeout(function(){ sub.textContent="Location updated just now · about 35 min away"; },900);
+  });
+
+  /* add reminder */
+  var remForm=document.getElementById("add-reminder"), remList=document.getElementById("reminder-list"),
+      remInput=document.getElementById("reminder-input"), remCount=document.getElementById("reminder-count");
+  if(remForm) remForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var text=remInput.value.trim(); if(!text) return;
+    var row=document.createElement("div"); row.className="reminder-row";
+    var ic=document.createElement("span"); ic.className="r-ic";
+    ic.innerHTML='<svg class="ic"><use href="#i-bell"/></svg>';
+    var body=document.createElement("div"); body.style.flex="1";
+    var h=document.createElement("h4"); h.textContent=text;
+    var p=document.createElement("p"); p.textContent="Wed, 7 Jan · 8:00 PM";
+    body.appendChild(h); body.appendChild(p); row.appendChild(ic); row.appendChild(body);
+    remList.appendChild(row); remInput.value="";
+    remCount.textContent=remList.children.length+" set";
+  });
+
+  /* exams sorting */
+  var upcoming=document.getElementById("upcoming-list");
+  document.querySelectorAll("[data-sort]").forEach(function(chip){
+    chip.addEventListener("click",function(){
+      document.querySelectorAll("[data-sort]").forEach(function(c){ c.classList.toggle("on",c===chip); });
+      var mode=chip.getAttribute("data-sort");
+      var rows=Array.prototype.slice.call(upcoming.children);
+      rows.sort(function(a,b){
+        if(mode==="az") return a.dataset.name.localeCompare(b.dataset.name);
+        if(mode==="upload") return b.dataset.upload.localeCompare(a.dataset.upload);
+        return a.dataset.date.localeCompare(b.dataset.date);
+      });
+      rows.forEach(function(r){ upcoming.appendChild(r); });
+    });
+  });
+
+  /* delete exam confirmation */
+  var delDialog=document.getElementById("delete-dialog"), delName=document.getElementById("delete-name"),
+      delTarget=null, toast=document.getElementById("exams-toast");
+  document.querySelectorAll("[data-delete]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      delTarget=btn.closest(".exam-row");
+      delName.textContent=btn.getAttribute("data-delete");
+      delDialog.hidden=false;
+    });
+  });
+  document.getElementById("delete-cancel").addEventListener("click",function(){ delDialog.hidden=true; });
+  document.getElementById("delete-confirm").addEventListener("click",function(){
+    delDialog.hidden=true;
+    if(delTarget) delTarget.remove();
+    toast.classList.add("show");
+    setTimeout(function(){ toast.classList.remove("show"); },2600);
+  });
+
+  /* profile: toggle, intensity, appearance, account dialogs */
+  var notif=document.getElementById("notif-switch");
+  if(notif) notif.addEventListener("click",function(){
+    notif.setAttribute("aria-checked",notif.getAttribute("aria-checked")==="true"?"false":"true");
+  });
+  var intensityCopy=document.getElementById("intensity-copy");
+  document.querySelectorAll("[data-intensity]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      document.querySelectorAll("[data-intensity]").forEach(function(b){ b.classList.toggle("on",b===btn); });
+      intensityCopy.textContent=btn.getAttribute("data-intensity")==="nervous"
+        ? "Nervous: reminders two days before, the evening before, on waking, and when it's time to leave. We've got you."
+        : "Relaxed: one reminder the evening before, one when it's time to leave.";
+    });
+  });
+  var appearanceBtn=document.getElementById("appearance-btn"), appearanceValue=document.getElementById("appearance-value");
+  if(appearanceBtn) appearanceBtn.addEventListener("click",function(){
+    var order=["System","Light","Dark"];
+    appearanceValue.textContent=order[(order.indexOf(appearanceValue.textContent)+1)%order.length];
+  });
+  var acctDialog=document.getElementById("account-dialog"), acctTitle=document.getElementById("account-title"),
+      acctDesc=document.getElementById("account-desc"), acctConfirm=document.getElementById("account-confirm"),
+      acctCancel=document.getElementById("account-cancel");
+  function openAccount(kind){
+    if(kind==="delete"){
+      acctTitle.textContent="Delete your account?";
+      acctDesc.textContent="This permanently removes your 5 organised exams, reminders and uploaded admit cards. There's no undo.";
+      acctConfirm.textContent="Delete account"; acctConfirm.className="btn danger";
+      acctCancel.textContent="Keep my account";
+    }else{
+      acctTitle.textContent="Sign out?";
+      acctDesc.textContent="Your exam plans stay saved to your account — just sign back in to see them.";
+      acctConfirm.textContent="Sign out"; acctConfirm.className="btn primary";
+      acctCancel.textContent="Stay";
+    }
+    acctConfirm.style.width="auto";
+    acctDialog.hidden=false;
+  }
+  document.getElementById("signout-btn").addEventListener("click",function(){ openAccount("signout"); });
+  document.getElementById("delete-account-btn").addEventListener("click",function(){ openAccount("delete"); });
+  acctCancel.addEventListener("click",function(){ acctDialog.hidden=true; });
+  acctConfirm.addEventListener("click",function(){ acctDialog.hidden=true; });
+})();
+</script>
+</body>
+</html>

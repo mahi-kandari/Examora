@@ -12,13 +12,20 @@ import {
 import api from './api';
 import { db } from './firebase';
 
-export async function uploadFile(file) {
+export async function uploadFile(file, onProgress) {
   const formData = new FormData();
   formData.append('file', file);
 
   const response = await api.post('/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
     timeout: 15000,   // 15 seconds just for file transfer
+    onUploadProgress: (event) => {
+      if (typeof onProgress !== 'function') return;
+      const percent = event.total
+        ? Math.round((event.loaded / event.total) * 100)
+        : null;
+      onProgress(percent);
+    },
   });
 
   return response.data;   // { id: "abc123" }

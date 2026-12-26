@@ -1,606 +1,478 @@
-import React, { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
-import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
-import { User } from "firebase/auth";
-import { motion } from "framer-motion";
-import {
-  QrCode,
-  FileText,
-  Calendar,
-  MapPin,
-  Clock,
-  ChevronRight,
-  ArrowRight,
-  CheckCircle2,
-  Sparkles,
-  Zap,
-} from "lucide-react";
-import { db } from "../services/firebase";
+import { useMemo, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, Car, FileText, MapPin, Plane, QrCode } from "lucide-react";
+import clayBell from "../assets/brand/clay-bell.webp";
+import clayCalendar from "../assets/brand/clay-calendar.webp";
+import type { User } from "firebase/auth";
 import { useAuth } from "../contexts/AuthContext";
 import Screen from "../components/Screen";
+import UserAvatar from "../components/UserAvatar";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  ExamCard,
+  LoadingState,
+} from "../components/design/DesignSystem";
 import { useCountdown } from "../hooks/useCountdown";
-import relaxingImg from "../assets/relaxing.webp";
-import studyImg from "../assets/study.png";
+import { useUserExams, type ExamDocument } from "../hooks/useUserExams";
+import { useUserNotifications } from "../hooks/useUserNotifications";
+import {
+  daysUntilExam,
+  formatExamDate,
+  getExamCentre,
+  isExamCompleted,
+  parseExamDate,
+} from "../utils/examPresentation";
+import { useTravelAssessment } from "../utils/travelDistance";
+import { computeRouteDeparture, useRoutePlan } from "../utils/routePlan";
+import { formatMinutesToTime, parseTimeToMinutes } from "../utils/examSchedule";
 
-// ---------- Types ----------
-interface ExamRecord {
-  id: string;
-  exam_title?: string;
-  exam_date?: string;
-  reporting_time?: string;
-  safe_departure_time?: string;
-  center_name?: string;
-  center?: string;
-  upload_timestamp?: string;
+function getDateGroup(value?: string | null): string {
+  const days = daysUntilExam(value);
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  if (days !== null && days <= 7) return "This week";
+  if (days !== null && days <= 14) return "Next week";
+  const date = parseExamDate(value);
+  return date
+    ? date.toLocaleDateString("en-IN", { month: "long", year: "numeric" })
+    : "Date needed";
 }
 
-// ---------- Helpers ----------
-function getCenterName(exam: ExamRecord): string {
-  if (exam.center_name && exam.center_name.trim().length > 0) return exam.center_name.trim();
-  if (exam.center && typeof exam.center === "string") {
-    const parts = exam.center.split(",");
-    if (parts.length > 0) return parts[0].trim();
-    return exam.center.trim();
-  }
-  return "Exam Centre";
-}
-
-function isExamCompleted(dateIso: string): boolean {
-  if (!dateIso) return false;
-  const examDate = new Date(dateIso);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  examDate.setHours(0, 0, 0, 0);
-  return examDate < today;
-}
-
-function daysUntil(dateIso: string): number {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const target = new Date(dateIso);
-  target.setHours(0, 0, 0, 0);
-  const diff = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  return Math.max(0, diff);
-}
-
-function formatDate(dateIso: string) {
-  if (!dateIso) return "";
-  return new Date(dateIso).toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-}
-
-function getRelativeTimeLabel(dateIso: string): string {
-  if (!dateIso) return "UPCOMING";
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const target = new Date(dateIso);
-  target.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return "TODAY";
-  if (diffDays === 1) return "TOMORROW";
-  if (diffDays <= 7) return "THIS WEEK";
-  if (diffDays <= 14) return "NEXT WEEK";
-
-  return target.toLocaleDateString("en-US", { month: "long", year: "numeric" }).toUpperCase();
-}
-
-function getTimeBasedGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-// ---------- Component ----------
-const Home: React.FC = () => {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const [exams, setExams] = useState<ExamRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const greeting = getTimeBasedGreeting();
-
-  useEffect(() => {
-    if (!user) return;
-    const uid = (user as User).uid;
-
-    const fetchExams = async () => {
-      try {
-        const q = query(
-          collection(db, "exams"),
-          where("userId", "==", uid),
-          orderBy("exam_date", "asc")
-        );
-        const snapshot = await getDocs(q);
-        const examList: ExamRecord[] = snapshot.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data(),
-        }));
-        setExams(examList);
-      } catch (err) {
-        console.error("Failed to load exams:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchExams();
-  }, [user]);
-
-  // Chronologically sorted upcoming exams
-  const upcoming = useMemo(() => {
-    return exams
-      .filter((e) => e.exam_date && !isExamCompleted(e.exam_date))
-      .sort((a, b) => new Date(a.exam_date!).getTime() - new Date(b.exam_date!).getTime());
-  }, [exams]);
-
-  // Completed exams
-  const completed = useMemo(() => {
-    return exams
-      .filter((e) => e.exam_date && isExamCompleted(e.exam_date))
-      .sort((a, b) => new Date(b.exam_date!).getTime() - new Date(a.exam_date!).getTime());
-  }, [exams]);
-
-  // NEXT EXAM (Single top upcoming exam ONLY)
-  const nextExam = upcoming[0];
-
-  // OTHER EXAMS (Excludes nextExam to ensure ZERO DUPLICATES anywhere!)
-  const otherUpcoming = useMemo(() => {
-    if (!nextExam) return [];
-    return upcoming.filter((e) => e.id !== nextExam.id);
-  }, [upcoming, nextExam]);
-
-  // Group remaining exams by relative time label
-  const groupedOtherExams = useMemo(() => {
-    const map = new Map<string, ExamRecord[]>();
-    otherUpcoming.forEach((exam) => {
-      const label = getRelativeTimeLabel(exam.exam_date!);
-      if (!map.has(label)) map.set(label, []);
-      map.get(label)!.push(exam);
-    });
-    return map;
-  }, [otherUpcoming]);
-
-  // Live countdown for Next Exam Hero
-  const urgentCountdown = useCountdown(
-    nextExam?.exam_date,
-    nextExam?.safe_departure_time || nextExam?.reporting_time
-  );
-
-  const userName = (user as User)?.displayName || (user as User)?.email || "User";
-  const firstName = userName.split(" ")[0];
-  const initials = userName
-    .split(" ")
-    .map((part) => part[0])
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
     .slice(0, 2)
+    .map((part) => part[0] || "")
     .join("")
     .toUpperCase();
+}
+
+function QuickAction({
+  label,
+  description,
+  icon,
+  tone,
+  onClick,
+  disabled = false,
+}: {
+  label: string;
+  description: string;
+  icon: ReactNode;
+  tone: "mint" | "peach";
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Button
+      variant="secondary"
+      className={`examora-home-action examora-home-action--${tone}`}
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <span className="examora-home-action__icon" aria-hidden="true">{icon}</span>
+      <span>{label}</span>
+      <small>{description}</small>
+    </Button>
+  );
+}
+
+function HomeHeader({
+  user,
+  firstName,
+  initials,
+  unreadCount,
+}: {
+  user: User | null;
+  firstName: string;
+  initials: string;
+  unreadCount: number;
+}) {
+  const date = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  return (
+    <header className="examora-home-header">
+      <div>
+        <p className="examora-eyebrow">{date}</p>
+        <h1>Hi, <strong>{firstName}</strong></h1>
+      </div>
+      <div className="examora-home-header__actions">
+        <Link
+          to="/notifications"
+          className="examora-notification-bell"
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        >
+          <Bell size={20} aria-hidden="true" />
+          {unreadCount > 0 && <span className="examora-notification-bell__dot" aria-hidden="true" />}
+        </Link>
+        <UserAvatar
+          user={user}
+          initials={initials}
+          label={`Profile for ${firstName}`}
+        />
+      </div>
+    </header>
+  );
+}
+
+function UploadActions({
+  onAdmitCard,
+  onDateSheet,
+  hasUpcoming = false,
+}: {
+  onAdmitCard: () => void;
+  onDateSheet: () => void;
+  hasUpcoming?: boolean;
+}) {
+  return (
+    <section className="examora-home-section" aria-labelledby="home-actions-heading">
+      <h2 className="examora-section-heading" id="home-actions-heading">Quick actions</h2>
+      <div className="examora-home-actions">
+        <QuickAction
+          label="Scan Admit Card"
+          description={hasUpcoming ? "Add another exam" : "Photo or PDF of one exam"}
+          tone="mint"
+          icon={<QrCode size={22} />}
+          onClick={onAdmitCard}
+        />
+        <QuickAction
+          label="Add Date Sheet"
+          description={hasUpcoming ? "Import a full schedule" : "Every exam in one go"}
+          tone="peach"
+          icon={<FileText size={22} />}
+          onClick={onDateSheet}
+        />
+      </div>
+    </section>
+  );
+}
+
+const EXAM_TONES = ["blue", "mint", "peach", "lavender", "pink"] as const;
+
+function ExamListCard({
+  exam,
+  onOpen,
+  completed = false,
+  index = 0,
+}: {
+  exam: ExamDocument;
+  onOpen: () => void;
+  completed?: boolean;
+  index?: number;
+}) {
+  const date = formatExamDate(exam.exam_date, { day: "numeric", month: "short" });
+  const dateParts = date.split(" ");
+
+  return (
+    <ExamCard
+      title={exam.exam_title || "Exam"}
+      dateLabel={formatExamDate(exam.exam_date)}
+      dateDay={dateParts[0] === "Date" ? undefined : dateParts[0]}
+      dateMonth={dateParts[0] === "Date" ? undefined : dateParts.slice(1).join(" ")}
+      centre={getExamCentre(exam)}
+      detail={exam.reporting_time ? `Report ${exam.reporting_time}` : undefined}
+      status={completed ? "completed" : "upcoming"}
+      statusLabel={completed ? "Completed" : "Upcoming"}
+      tone={EXAM_TONES[index % EXAM_TONES.length]}
+      onOpen={onOpen}
+    />
+  );
+}
+
+const Home: React.FC = () => {
+  const auth = useAuth() as { user: User | null };
+  const user = auth.user;
+  const navigate = useNavigate();
+  const { exams, loading, error, retry } = useUserExams(user?.uid);
+  const { notifications } = useUserNotifications(user?.uid);
+  const unreadNotifications = notifications.filter((item) => !item.read).length;
+
+  const userName = user?.displayName || user?.email || "there";
+  const firstName = userName.split(/\s+/)[0];
+  const initials = getInitials(user?.displayName || user?.email || "E");
+
+  const upcoming = useMemo(
+    () => exams
+      .filter((exam) => Boolean(parseExamDate(exam.exam_date)) && !isExamCompleted(exam.exam_date))
+      .sort((a, b) => {
+        const firstDate = parseExamDate(a.exam_date)?.getTime() ?? Infinity;
+        const secondDate = parseExamDate(b.exam_date)?.getTime() ?? Infinity;
+        return firstDate - secondDate;
+      }),
+    [exams]
+  );
+  const completed = useMemo(
+    () => exams
+      .filter((exam) => exam.exam_date && isExamCompleted(exam.exam_date))
+      .sort((a, b) => {
+        const firstDate = parseExamDate(a.exam_date)?.getTime() ?? 0;
+        const secondDate = parseExamDate(b.exam_date)?.getTime() ?? 0;
+        return secondDate - firstDate;
+      }),
+    [exams]
+  );
+  const needsDate = exams.filter((exam) => !parseExamDate(exam.exam_date));
+  const nextExam = upcoming[0];
+  const daysToNext = daysUntilExam(nextExam?.exam_date) ?? 0;
+  const nextTravel = useTravelAssessment(nextExam);
+  const nextIsLongDistance = nextTravel.status === "long-distance";
+  const nextIsChecking = nextTravel.status === "checking";
+  const reportingTime = nextExam?.reporting_time || null;
+  // A same-day leave time is only meaningful once distance is settled
+  // and the centre is actually reachable that morning.
+  const nextCachedRoute = useRoutePlan(
+    nextExam?.id,
+    nextTravel.origin,
+    nextTravel.destination
+  );
+  const nextRoutePlan = nextIsLongDistance
+    ? null
+    : computeRouteDeparture(
+        parseTimeToMinutes(reportingTime),
+        nextCachedRoute?.minutes
+      );
+  // Prefer the leaving time derived from the real route (cached by
+  // the route map) over the saved estimate.
+  const leaveTime = nextRoutePlan
+    ? formatMinutesToTime(nextRoutePlan.departureMinutes)
+    : !nextIsLongDistance && !nextIsChecking
+      ? nextExam?.safe_departure_time || null
+      : null;
+  const countdownTargetTime = reportingTime || leaveTime || undefined;
+  const countdownLabel = reportingTime
+    ? `Time until reporting · ${reportingTime}`
+    : leaveTime
+      ? `Time until you leave · ${leaveTime}`
+      : "Time until reporting";
+  const countdown = useCountdown(
+    nextExam?.exam_date || undefined,
+    countdownTargetTime
+  );
+  const countdownParts = countdown.match(/^(\d+):(\d{2}):(\d{2})$/);
+  const countdownHours = countdownParts ? Number(countdownParts[1]) : null;
+  const countdownUnits = countdownParts
+    ? [
+      String(Math.floor(countdownHours! / 24)).padStart(2, "0"),
+      String(countdownHours! % 24).padStart(2, "0"),
+      countdownParts[2],
+      countdownParts[3],
+    ]
+    : countdown === "Time to leave!" ? ["00", "00", "00", "00"] : ["—", "—", "—", "—"];
+  const otherUpcoming = upcoming.slice(1);
+  const groupedUpcoming = useMemo(() => {
+    const groups = new Map<string, ExamDocument[]>();
+    for (const exam of otherUpcoming) {
+      const label = getDateGroup(exam.exam_date);
+      groups.set(label, [...(groups.get(label) || []), exam]);
+    }
+    return groups;
+  }, [otherUpcoming]);
 
   if (loading) {
+    return <Screen withNav><LoadingState message="Loading your exam plans…" /></Screen>;
+  }
+
+  if (error) {
     return (
       <Screen withNav>
-        <div className="flex justify-center mt-16">
-          <div className="animate-spin h-10 w-10 border-4 border-blue-500/30 border-t-blue-600 rounded-full" />
-        </div>
+        <ErrorState
+          title="Your plans haven't loaded"
+          message="Check your connection, then try again. Your saved exam details haven't been changed."
+          onRetry={retry}
+          retryLabel="Try again"
+          illustration={<img className="examora-clay examora-clay--empty" src={clayBell} alt="" aria-hidden="true" />}
+        />
       </Screen>
     );
   }
-
-  // ---------- 1. No exams at all (First-time User) ----------
-  if (exams.length === 0) {
-    return (
-      <Screen withNav>
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 mb-5">
-          <div className="flex-1 min-w-0">
-            <h1 className="font-display font-extrabold text-xl sm:text-2xl text-text-primary tracking-tight leading-snug">
-              {greeting}, {firstName}
-            </h1>
-            <p className="text-muted text-xs mt-1 font-medium">
-              Your exam schedule is ready to be created.
-            </p>
-          </div>
-          <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-display font-bold text-white text-xs shrink-0 shadow-lg shadow-blue-500/25">
-            {initials}
-          </div>
-        </div>
-
-        {/* Hero Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="card bg-surface border border-stroke p-6 text-center mb-5 rounded-3xl shadow-xl"
-        >
-          <img
-            src={studyImg}
-            alt="Student studying"
-            className="w-48 h-36 mx-auto object-contain mb-3"
-          />
-          <h2 className="font-display font-extrabold text-lg text-text-primary mb-1">
-            Your exam companion is ready
-          </h2>
-          <p className="text-muted text-xs leading-relaxed max-w-xs mx-auto">
-            Scan your first admit card and we’ll automatically build your complete exam schedule.
-          </p>
-        </motion.div>
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-3.5 mb-6">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
-          >
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm text-text-primary">Scan Admit Card</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Import in seconds</p>
-            </div>
-          </motion.button>
-
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
-          >
-            <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm text-text-primary">Upload Date Sheet</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Auto-create schedule</p>
-            </div>
-          </motion.button>
-        </div>
-
-        <p className="text-center text-xs text-muted mt-8 font-medium">
-          Helping students stay exam-ready.
-        </p>
-      </Screen>
-    );
-  }
-
-  // ---------- 2. Exams exist, but no upcoming exams ----------
-  if (upcoming.length === 0) {
-    return (
-      <Screen withNav>
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="font-display font-extrabold text-2xl text-text-primary tracking-tight">
-              {greeting}, {firstName}
-            </h1>
-            <p className="text-muted text-xs mt-1 font-medium">
-              You're all caught up! No upcoming exams.
-            </p>
-          </div>
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-display font-bold text-white text-xs shrink-0 shadow-lg shadow-blue-500/25">
-            {initials}
-          </div>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="card bg-surface border border-stroke p-6 text-center mb-5 rounded-3xl shadow-xl"
-        >
-          <img
-            src={relaxingImg}
-            alt="Student relaxing"
-            className="w-40 h-40 mx-auto mb-3 object-contain"
-          />
-          <h2 className="font-display font-extrabold text-lg text-text-primary mb-1">
-            All caught up!
-          </h2>
-          <p className="text-muted text-xs leading-relaxed max-w-xs mx-auto">
-            Take a break. We'll notify you when a new exam is scheduled.
-          </p>
-        </motion.div>
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-2 gap-3.5 mb-6">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
-          >
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm text-text-primary">Scan Admit Card</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Import in seconds</p>
-            </div>
-          </motion.button>
-
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between"
-          >
-            <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm text-text-primary">Upload Date Sheet</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Auto-create schedule</p>
-            </div>
-          </motion.button>
-        </div>
-
-        {completed.length > 0 && (
-          <div className="mb-6">
-            <p className="text-xs font-bold text-muted uppercase tracking-wider mb-3">
-              Recently Completed
-            </p>
-            <div className="space-y-2.5">
-              {completed.slice(0, 3).map((exam) => (
-                <button
-                  key={exam.id}
-                  onClick={() => navigate(`/exam/${exam.id}`)}
-                  className="w-full text-left card bg-surface border border-stroke p-3.5 rounded-2xl hover:border-blue-500/40 transition-all flex items-center justify-between"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-sm text-text-primary truncate">
-                      {exam.exam_title || "Exam"}
-                    </p>
-                    <p className="text-muted text-xs font-medium">
-                      {exam.exam_date ? formatDate(exam.exam_date) : ""}
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20 shrink-0">
-                    Completed
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </Screen>
-    );
-  }
-
-  // ---------- 3. Upcoming Exams Exist ----------
-  const daysUntilNext = daysUntil(nextExam.exam_date!);
-  const relativeNextTag =
-    daysUntilNext === 0
-      ? "TODAY"
-      : daysUntilNext === 1
-      ? "TOMORROW"
-      : getRelativeTimeLabel(nextExam.exam_date!);
 
   return (
     <Screen withNav>
-      {/* 1. HEADER (EverSync Dribbble Style Header) */}
-      <div className="flex items-start justify-between gap-3 mb-6">
-        <div className="flex-1 min-w-0">
-          <h1 className="font-display font-extrabold text-xl sm:text-2xl text-text-primary tracking-tight leading-snug">
-            Let's organize your{" "}
-            <span className="inline-flex items-center px-2.5 py-0.5 bg-blue-600 text-white rounded-xl font-bold text-sm sm:text-base shadow-md shadow-blue-500/30 align-middle">
-              {upcoming.length} {upcoming.length === 1 ? "exam" : "exams"}
-            </span>{" "}
-            today!
-          </h1>
-          <p className="text-muted text-xs mt-1 font-medium">
-            Your exam schedule is looking good.
-          </p>
+      <HomeHeader user={user} firstName={firstName} initials={initials} unreadCount={unreadNotifications} />
+
+      {exams.length === 0 ? (
+        <div className="examora-home-layout">
+          <EmptyState
+            className="examora-home-empty examora-home-empty--first"
+            title="Let's plan your first exam day."
+            message="Add an admit card and Examora pulls out the reporting time, centre and documents — then builds your leaving-time plan."
+            illustration={<img className="examora-clay examora-clay--empty" src={clayCalendar} alt="" aria-hidden="true" />}
+          />
+          <UploadActions
+            onAdmitCard={() => navigate("/upload")}
+            onDateSheet={() => navigate("/date-sheet")}
+          />
+          <p className="examora-home-note">Takes about a minute. You review everything before a plan is made.</p>
         </div>
-        <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center font-display font-bold text-white text-xs shrink-0 shadow-lg shadow-blue-500/25">
-          {initials}
-        </div>
-      </div>
-
-      {/* 2. NEXT EXAM - PRIMARY HERO CARD (EverSync Hero Card Style) */}
-      <motion.div
-        initial={{ opacity: 0, y: 15 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden card bg-surface border border-blue-500/20 dark:border-blue-500/30 p-5 mb-6 rounded-3xl shadow-xl"
-      >
-        {/* Top Tag & Badge */}
-        <div className="flex items-center justify-between mb-3">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#2563EB] dark:text-blue-400 bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20 tracking-wider">
-            <Zap className="w-3 h-3 fill-current" />
-            {relativeNextTag} • NEXT EXAM
-          </span>
-          <span className="text-xs text-muted font-bold font-mono">
-            {formatDate(nextExam.exam_date!)}
-          </span>
-        </div>
-
-        {/* Title */}
-        <h2 className="font-display font-extrabold text-lg text-text-primary leading-snug mb-3.5">
-          {nextExam.exam_title || "Upcoming Exam"}
-        </h2>
-
-        {/* Info Grid */}
-        <div className="flex items-center gap-3 flex-wrap mb-4">
-          {nextExam.reporting_time && (
-            <div className="inline-flex items-center gap-1.5 text-xs text-text-primary font-medium bg-surface border border-stroke px-3 py-1.5 rounded-xl shadow-xs">
-              <Clock className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              <span>Reporting: <strong className="font-bold">{nextExam.reporting_time}</strong></span>
-            </div>
-          )}
-
-          <div className="inline-flex items-center gap-1.5 text-xs text-muted font-medium bg-surface border border-stroke px-3 py-1.5 rounded-xl shadow-xs truncate max-w-full">
-            <MapPin className="h-3.5 w-3.5 text-red-500 shrink-0" />
-            <span className="truncate">{getCenterName(nextExam)}</span>
-          </div>
-        </div>
-
-        {/* Integrated Countdown Box (EverSync Pill Display) */}
-        {urgentCountdown && (
-          <div className="bg-slate-900 text-white dark:bg-slate-800/90 p-3.5 rounded-2xl border border-slate-700 flex items-center justify-between gap-2 mb-4 shadow-inner">
-            <div>
-              <p className="text-[10px] uppercase font-extrabold text-slate-400 tracking-wider">
-                Time Until Departure
-              </p>
-              <p className="font-mono text-xl font-extrabold text-blue-400 tracking-wider">
-                {urgentCountdown}
-              </p>
-            </div>
-            <span className="h-2.5 w-2.5 rounded-full bg-blue-500 animate-ping shrink-0" />
-          </div>
-        )}
-
-        {/* Primary Hero CTA Pill Button */}
-        <motion.button
-          whileHover={{ scale: 1.01 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => navigate(`/exam/${nextExam.id}`)}
-          className="w-full bg-[#FF5A43] hover:bg-[#FF6B57] text-white font-bold text-xs py-3.5 px-5 rounded-full shadow-lg shadow-[#FF5A43]/30 transition-all flex items-center justify-between cursor-pointer"
-        >
-          <span>View Exam Logistics</span>
-          <div className="h-7 w-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-            <ArrowRight className="h-4 w-4 text-white" />
-          </div>
-        </motion.button>
-      </motion.div>
-
-      {/* 3. QUICK ACTIONS (EverSync Style 2-Column Action Cards) */}
-      <div className="mb-6">
-        <p className="text-xs font-extrabold text-muted uppercase tracking-wider mb-3">
-          Quick Actions
-        </p>
-        <div className="grid grid-cols-2 gap-3.5">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between cursor-pointer"
-          >
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
-              <QrCode className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm text-text-primary">Scan Admit Card</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Import in seconds</p>
-            </div>
-          </motion.button>
-
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => navigate("/upload")}
-            className="card bg-surface border border-stroke p-4 text-left rounded-3xl transition-all shadow-md group flex flex-col justify-between cursor-pointer"
-          >
-            <div className="h-10 w-10 rounded-2xl bg-blue-500/10 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="font-display font-bold text-sm text-text-primary">Upload Date Sheet</p>
-              <p className="text-muted text-[11px] mt-0.5 font-medium">Auto-create schedule</p>
-            </div>
-          </motion.button>
-        </div>
-      </div>
-
-      {/* 4. YOUR EXAMS SECTION (Excludes Next Exam - ZERO DUPLICATES!) */}
-      <div className="mb-6">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-extrabold text-muted uppercase tracking-wider">
-            Your Exams
-          </p>
-          <span className="text-xs text-muted font-bold bg-surface border border-stroke px-2.5 py-0.5 rounded-full">
-            {upcoming.length} total ({otherUpcoming.length} upcoming)
-          </span>
-        </div>
-
-        {otherUpcoming.length > 0 ? (
-          <div className="space-y-4">
-            {Array.from(groupedOtherExams.entries()).map(([label, examGroup]) => (
-              <div key={label} className="space-y-2.5">
-                <p className="text-[11px] font-extrabold text-blue-600 dark:text-blue-400 uppercase tracking-widest px-1">
-                  {label}
+      ) : nextExam ? (
+        <div className="examora-home-layout">
+          <div className="examora-home-primary">
+            <section
+              className="examora-countdown-panel examora-home-hero"
+              aria-labelledby="next-exam-heading"
+              aria-label={daysToNext === 0 ? "Your next exam is today" : `${daysToNext} days until your next exam`}
+            >
+              <div className="examora-home-hero__top">
+                <p className="examora-eyebrow examora-countdown-copy__eyebrow">Next exam</p>
+                <span className="examora-date-tag">
+                  {formatExamDate(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}
+                </span>
+              </div>
+              <div className="examora-countdown-copy examora-home-hero__copy">
+                <h2 id="next-exam-heading">{nextExam.exam_title || "Your upcoming exam"}</h2>
+                <p className="examora-home-hero__detail">
+                  <MapPin size={16} aria-hidden="true" />
+                  <span>{getExamCentre(nextExam)}</span>
                 </p>
-                <div className="space-y-2.5">
-                  {examGroup.map((exam) => (
-                    <motion.button
-                      key={exam.id}
-                      whileHover={{ scale: 1.01 }}
-                      whileTap={{ scale: 0.99 }}
-                      onClick={() => navigate(`/exam/${exam.id}`)}
-                      className="w-full text-left card bg-surface border border-stroke p-4 rounded-3xl hover:border-blue-500/40 transition-all flex items-center justify-between shadow-md group cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0 flex-1 pr-2">
-                        <div className="h-10 w-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                          <Calendar className="w-5 h-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-display font-bold text-sm text-text-primary truncate">
-                            {exam.exam_title || "Upcoming Exam"}
-                          </p>
-                          <div className="flex items-center gap-2.5 text-xs text-muted mt-0.5 font-medium">
-                            {exam.exam_date && <span>{formatDate(exam.exam_date)}</span>}
-                            {exam.reporting_time && (
-                              <span className="flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-blue-500" />
-                                {exam.reporting_time}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted truncate mt-0.5 flex items-center gap-1 font-medium">
-                            <MapPin className="w-3 h-3 text-red-500 shrink-0" />
-                            <span className="truncate">{getCenterName(exam)}</span>
-                          </p>
-                        </div>
-                      </div>
-                      <div className="h-8 w-8 rounded-full bg-stroke/30 dark:bg-white/10 flex items-center justify-center group-hover:bg-[#FF5A43] group-hover:text-white transition-all shrink-0">
-                        <ChevronRight className="h-4 w-4" />
-                      </div>
-                    </motion.button>
+                {nextIsLongDistance ? (
+                  <p className="examora-home-hero__leave">
+                    <Plane size={17} aria-hidden="true" />
+                    <span>
+                      Travel the day before
+                      {nextTravel.city ? ` · Centre in ${nextTravel.city}` : ""}
+                    </span>
+                  </p>
+                ) : nextIsChecking ? (
+                  <p className="examora-home-hero__leave">
+                    <Car size={17} aria-hidden="true" />
+                    <span>Checking the distance to your centre…</span>
+                  </p>
+                ) : reportingTime && leaveTime ? (
+                  <p className="examora-home-hero__leave">
+                    <Car size={17} aria-hidden="true" />
+                    <span>Leave by <strong>{leaveTime}</strong></span>
+                  </p>
+                ) : null}
+              </div>
+              <div className="examora-home-hero__countdown">
+                <p className="examora-home-hero__countdown-label">{countdownLabel}</p>
+                <div
+                  className="examora-countdown-units"
+                  aria-label={countdownParts
+                    ? `${countdownLabel}: ${countdownUnits[0]} days, ${countdownUnits[1]} hours, ${countdownUnits[2]} minutes`
+                    : "Countdown unavailable"}
+                >
+                  {countdownUnits.map((value, index) => (
+                    <div key={index}>
+                      <b>{value}</b>
+                      <span>{["Days", "Hours", "Mins", "Secs"][index]}</span>
+                    </div>
                   ))}
                 </div>
               </div>
-            ))}
+              <Button onClick={() => navigate(`/exams/${nextExam.id}`)}>
+                View exam plan
+              </Button>
+            </section>
           </div>
-        ) : (
-          <div className="card bg-surface border border-stroke p-4 rounded-3xl text-center text-xs text-muted font-medium">
-            No additional upcoming exams scheduled.
-          </div>
-        )}
-      </div>
 
-      {/* 5. RECENTLY COMPLETED EXAMS */}
-      {completed.length > 0 && (
-        <div className="mb-6">
-          <p className="text-xs font-extrabold text-muted uppercase tracking-wider mb-2.5">
-            Recently Completed
-          </p>
-          <div className="space-y-2">
-            {completed.slice(0, 3).map((exam) => (
-              <button
-                key={exam.id}
-                onClick={() => navigate(`/exam/${exam.id}`)}
-                className="w-full text-left card bg-surface border border-stroke p-3.5 rounded-2xl hover:border-blue-500/40 transition-all flex items-center justify-between cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1 pr-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-xs text-text-primary truncate">
-                      {exam.exam_title || "Completed Exam"}
-                    </p>
-                    <p className="text-muted text-[11px] font-medium">
-                      {exam.exam_date ? formatDate(exam.exam_date) : ""}
-                    </p>
-                  </div>
+          <div className="examora-home-secondary">
+            <UploadActions
+              onAdmitCard={() => navigate("/upload")}
+              onDateSheet={() => navigate("/date-sheet")}
+              hasUpcoming
+            />
+            {otherUpcoming.length > 0 && (
+              <section className="examora-home-section" aria-labelledby="more-exams-heading">
+                <div className="examora-section-title-row">
+                  <h2 className="examora-section-heading" id="more-exams-heading">Coming up after that</h2>
+                  <span className="examora-count-pill">{otherUpcoming.length}</span>
                 </div>
-                <span className="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20 shrink-0">
-                  Completed
-                </span>
-              </button>
-            ))}
+                {[...groupedUpcoming.entries()].map(([group, groupExams]) => (
+                  <div className="examora-exam-group" key={group}>
+                    <h3>{group}</h3>
+                    <div className="examora-exam-list">
+                      {groupExams.map((exam, index) => (
+                        <ExamListCard
+                          key={exam.id}
+                          index={index}
+                          exam={exam}
+                          onOpen={() => navigate(`/exams/${exam.id}`)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </section>
+            )}
+            {completed.length > 0 && (
+              <section className="examora-home-section" aria-labelledby="completed-exams-heading">
+                <div className="examora-section-title-row">
+                  <h2 className="examora-section-heading" id="completed-exams-heading">Recently completed</h2>
+                  <span className="examora-count-pill">{completed.length}</span>
+                </div>
+                <div className="examora-exam-list">
+                  {completed.slice(0, 3).map((exam, index) => (
+                    <ExamListCard
+                      key={exam.id}
+                      exam={exam}
+                      index={index + 2}
+                      completed
+                      onOpen={() => navigate(`/exams/${exam.id}`)}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         </div>
+      ) : (
+        <div className="examora-home-layout">
+          <EmptyState
+            className="examora-home-empty"
+            title={needsDate.length ? "Your exam dates need a check" : "All caught up"}
+            message={needsDate.length
+              ? "Some saved exams don't have a confirmed date yet. Open a plan to review its details."
+              : "No exams on the horizon. When the next date sheet lands, add it here and we'll take it from there."}
+            illustration={<img className="examora-clay examora-clay--empty" src={clayCalendar} alt="" aria-hidden="true" />}
+          />
+          {needsDate.length > 0 && (
+            <section className="examora-home-section">
+              <h2 className="examora-section-heading">Dates to review</h2>
+              <div className="examora-exam-list">
+                {needsDate.map((exam, index) => (
+                  <ExamCard
+                    key={exam.id}
+                    title={exam.exam_title || "Exam"}
+                    dateLabel="Date not set"
+                    centre={getExamCentre(exam)}
+                    status="upcoming"
+                    statusLabel="Needs date"
+                    tone={EXAM_TONES[index % EXAM_TONES.length]}
+                    onOpen={() => navigate(`/exams/${exam.id}`)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          <UploadActions
+            onAdmitCard={() => navigate("/upload")}
+            onDateSheet={() => navigate("/date-sheet")}
+          />
+          {completed.length > 0 && (
+            <section className="examora-home-section">
+              <h2 className="examora-section-heading">Recently completed</h2>
+              <div className="examora-exam-list">
+                {completed.slice(0, 3).map((exam) => (
+                  <ExamListCard
+                    key={exam.id}
+                    exam={exam}
+                    completed
+                    onOpen={() => navigate(`/exams/${exam.id}`)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       )}
+
     </Screen>
   );
 };

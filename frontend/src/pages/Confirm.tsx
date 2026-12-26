@@ -1,359 +1,396 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { doc, getDoc } from 'firebase/firestore';
-import { useAuth } from '../contexts/AuthContext';
-import { auth, db } from '../services/firebase';
-import { confirmExam } from '../services/exam';
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { doc, getDoc } from "firebase/firestore";
+import { AlertCircle, ArrowLeft, Check, MapPin } from "lucide-react";
+import Screen from "../components/Screen";
+import clayBackpack from "../assets/brand/clay-backpack.webp";
+import {
+  Button,
+  ErrorState,
+  LoadingState,
+  TextField,
+} from "../components/design/DesignSystem";
+import { auth, db } from "../services/firebase";
+import { confirmExam } from "../services/exam";
+import { normalizeDocuments } from "../utils/documents";
 
-const STORED_ORIGIN_KEY = 'examora_user_origin';
-const STORED_LOCATION_PERMISSION_KEY = 'examora_location_permission';
+const STORED_ORIGIN_KEY = "examora_user_origin";
+const STORED_LOCATION_PERMISSION_KEY = "examora_location_permission";
 
-const fieldConfig = [
-  { key: 'exam_title', label: 'Exam Title' },
-  { key: 'exam_date', label: 'Exam Date (DD-MM-YYYY)' },
-  { key: 'exam_start_time', label: 'Exam Start Time' },
-  { key: 'reporting_time', label: 'Reporting Time' },
-  { key: 'center_name', label: 'Centre Name' },
-  { key: 'center_address', label: 'Centre Address' },
-  { key: 'gate_details', label: 'Gate Details' },
-  { key: 'required_documents', label: 'Required Documents' },
-  { key: 'instructions', label: 'Instructions' },
-] as const;
+type FieldKey =
+  | "exam_title"
+  | "exam_date"
+  | "exam_start_time"
+  | "reporting_time"
+  | "center_name"
+  | "center_address"
+  | "gate_details"
+  | "required_documents"
+  | "instructions";
 
-// --- Helpers (unchanged) ---
-function normalizeArrayValue(value: unknown): string {
-  if (Array.isArray(value)) return value.join(', ');
-  if (typeof value === 'string') return value;
-  if (value == null) return '';
-  return JSON.stringify(value, null, 2);
+interface FieldConfig {
+  key: FieldKey;
+  label: string;
+  confidenceKey: string;
+  hint?: string;
 }
 
-function deriveFieldData(data: Record<string, any>) {
-  const center = data?.center || '';
-  const [centerName = '', ...centerAddressParts] =
-    typeof center === 'string' ? center.split(',') : [''];
+const fieldConfig: FieldConfig[] = [
+  { key: "exam_title", label: "Exam title", confidenceKey: "exam_title" },
+  { key: "exam_date", label: "Exam date", confidenceKey: "exam_date", hint: "DD-MM-YYYY" },
+  { key: "exam_start_time", label: "Exam start time", confidenceKey: "exam_start_time" },
+  { key: "reporting_time", label: "Reporting time", confidenceKey: "reporting_time" },
+  { key: "center_name", label: "Centre name", confidenceKey: "center" },
+  { key: "center_address", label: "Centre address", confidenceKey: "center" },
+  { key: "gate_details", label: "Gate details", confidenceKey: "gate_details" },
+  { key: "required_documents", label: "Required documents", confidenceKey: "required_documents", hint: "Separate items with commas; write alternatives with or, e.g. Aadhaar Card or Driving License" },
+  { key: "instructions", label: "Exam-day instructions", confidenceKey: "extracted_instructions", hint: "Separate instructions with commas" },
+];
+
+type FormValues = Record<FieldKey, string>;
+type LocationStatus = "idle" | "requesting" | "shared" | "unavailable";
+
+function asText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(asText).filter(Boolean).join(", ");
+  return typeof value === "string" ? value : "";
+}
+
+function deriveFieldData(data: Record<string, unknown>): FormValues {
+  const center = asText(data.center);
+  const [centerName = "", ...addressParts] = center.split(",");
   return {
-    exam_title: data?.exam_title || '',
-    exam_date: data?.exam_date || '',
-    exam_start_time: data?.exam_start_time || '',
-    reporting_time: data?.reporting_time || '',
-    center_name: (data?.center_name || centerName || '').trim(),
-    center_address: (data?.center_address || centerAddressParts.join(',') || '').trim(),
-    gate_details: data?.gate_details || '',
-    required_documents: normalizeArrayValue(data?.required_documents),
-    instructions: normalizeArrayValue(data?.extracted_instructions || data?.instructions),
+    exam_title: asText(data.exam_title),
+    exam_date: asText(data.exam_date),
+    exam_start_time: asText(data.exam_start_time),
+    reporting_time: asText(data.reporting_time),
+    center_name: asText(data.center_name) || centerName.trim(),
+    center_address: asText(data.center_address) || addressParts.join(",").trim(),
+    gate_details: asText(data.gate_details),
+    required_documents: normalizeDocuments(data.required_documents).join(", "),
+    instructions: asText(data.extracted_instructions || data.instructions),
   };
 }
 
-function getConfidenceMap(data: Record<string, any>) {
-  return data?.confidence || data?.confidence_scores || {};
+function getConfidenceMap(data: Record<string, unknown>): Record<string, unknown> {
+  const confidence = data.confidence || data.confidence_scores;
+  return confidence && typeof confidence === "object"
+    ? confidence as Record<string, unknown>
+    : {};
 }
 
-function getConfidenceValue(confidenceMap: Record<string, any>, key: string): number {
-  const rawValue = confidenceMap?.[key];
-  if (typeof rawValue === 'number') return rawValue;
-  if (rawValue === 'high') return 95;
-  if (rawValue === 'low') return 45;
-  return 95;
+function getConfidenceValue(confidenceMap: Record<string, unknown>, key: string): number | null {
+  const value = confidenceMap[key];
+  if (typeof value === "number") return value <= 1 ? value * 100 : value;
+  if (value === "high") return 95;
+  if (value === "low") return 45;
+  return null;
 }
 
 function toDisplayDate(iso: string): string {
-  if (!iso) return '';
-  const parts = iso.split('-');
-  if (parts.length !== 3) return iso;
-  return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : iso;
 }
 
 function toISODate(display: string): string {
-  const parts = display.split('-');
-  if (parts.length !== 3) return display;
-  return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  const match = display.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : display;
 }
 
-function isValidDisplayDate(dateStr: string): boolean {
-  const regex = /^\d{2}-\d{2}-\d{4}$/;
-  if (!regex.test(dateStr)) return false;
-  const [day, month, year] = dateStr.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-// ---------- Component ----------
 const Confirm: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-
-  const [exam, setExam] = useState<Record<string, any> | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [confidenceMap, setConfidenceMap] = useState<Record<string, any>>({});
+  const [exam, setExam] = useState<Record<string, unknown> | null>(null);
+  const [values, setValues] = useState<FormValues | null>(null);
+  const [confidenceMap, setConfidenceMap] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [showRaw, setShowRaw] = useState(false);
-  const [locationStatus, setLocationStatus] = useState<'idle' | 'requesting' | 'shared' | 'unavailable'>('idle');
+  const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
+  const [origin, setOrigin] = useState<string | null>(null);
+  const [usingSavedLocation, setUsingSavedLocation] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
-    if (!id) return;
-    const fetchExam = async () => {
-      try {
-        const snap = await getDoc(doc(db, 'exams', id));
-        if (!snap.exists()) {
-          setError('Exam not found.');
-          setLoading(false);
-          return;
-        }
-        const data = snap.data();
-        setExam(data);
-        const derived = deriveFieldData(data);
-        derived.exam_date = toDisplayDate(derived.exam_date);
-        setValues(derived);
-        setConfidenceMap(getConfidenceMap(data));
-      } catch (err: any) {
-        setError(err.message || 'Failed to load exam details.');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchExam();
-  }, [id]);
-
-  const handleFieldChange = (key: string, value: string) => {
-    setValues(prev => ({ ...prev, [key]: value }));
-  };
-
-  const getCurrentOrigin = (): Promise<string | null> => {
-    const storedOrigin = localStorage.getItem(STORED_ORIGIN_KEY);
-    if (!navigator.geolocation) {
-      setLocationStatus('unavailable');
-      return Promise.resolve(storedOrigin);
-    }
-
-    setLocationStatus('requesting');
-    return new Promise((resolve) => {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const coordinates = `${position.coords.latitude},${position.coords.longitude}`;
-          localStorage.setItem(STORED_ORIGIN_KEY, coordinates);
-          localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, 'granted');
-          setLocationStatus('shared');
-          resolve(coordinates);
-        },
-        (error) => {
-          // The backend receives null and deliberately uses the free time-buffer
-          // estimate, so declining location permission never blocks confirmation.
-          setLocationStatus('unavailable');
-          if (error.code === error.PERMISSION_DENIED) {
-            localStorage.removeItem(STORED_ORIGIN_KEY);
-            localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, 'denied');
-            resolve(null);
-            return;
-          }
-          resolve(storedOrigin);
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
-      );
-    });
-  };
-
-  const requestLocation = () => {
-    void getCurrentOrigin();
-  };
-
-  const handleSubmit = async () => {
-    if (!id) return;
-    const currentUser = auth.currentUser;
-    if (!currentUser) return;
-
-    if (values.exam_date && !isValidDisplayDate(values.exam_date)) {
-      setError('Exam date must be in DD-MM-YYYY format.');
+  const loadExam = useCallback(async () => {
+    if (!id) {
+      setLoadError("This exam link is incomplete.");
+      setLoading(false);
       return;
     }
 
-    setError('');
-
+    setLoading(true);
+    setLoadError("");
     try {
-      // Always request the freshest permitted position immediately before the
-      // confirmation request. A rejection resolves to null rather than
-      // blocking the user; the backend then uses its simple time-buffer plan.
-      const confirmationOrigin = await getCurrentOrigin();
-      setSubmitting(true);
+      const snapshot = await getDoc(doc(db, "exams", id));
+      if (!snapshot.exists()) {
+        setLoadError("This exam plan couldn't be found.");
+        return;
+      }
 
-      // Split the comma-separated list fields back into arrays and use the
-      // field names the rest of the app actually reads (extracted_instructions),
-      // so the corrected values land on the top-level document fields.
+      const data = snapshot.data() as Record<string, unknown>;
+      setExam(data);
+      const derived = deriveFieldData(data);
+      derived.exam_date = toDisplayDate(derived.exam_date);
+      setValues(derived);
+      setConfidenceMap(getConfidenceMap(data));
+    } catch (cause) {
+      console.error("Failed to load extracted exam details:", cause);
+      setLoadError(cause instanceof Error
+        ? cause.message
+        : "We couldn't load the exam details. Check your connection and try again.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    void loadExam();
+  }, [loadExam, reloadKey]);
+
+  // Location granted at Permissions onboarding is reused silently —
+  // never ask again on every Confirm screen.
+  useEffect(() => {
+    try {
+      const savedOrigin = localStorage.getItem(STORED_ORIGIN_KEY);
+      const savedPermission = localStorage.getItem(STORED_LOCATION_PERMISSION_KEY);
+      if (savedOrigin && savedPermission === "granted") {
+        setOrigin(savedOrigin);
+        setLocationStatus("shared");
+        setUsingSavedLocation(true);
+      }
+    } catch (cause) {
+      console.warn("Saved location could not be read:", cause);
+    }
+  }, []);
+
+  const handleFieldChange = (key: FieldKey, value: string) => {
+    setValues((current) => current ? { ...current, [key]: value } : current);
+  };
+
+  const requestLocation = () => {
+    if (!navigator.geolocation) {
+      setLocationStatus("unavailable");
+      setOrigin(null);
+      return;
+    }
+
+    setLocationStatus("requesting");
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coordinates = `${position.coords.latitude},${position.coords.longitude}`;
+        setOrigin(coordinates);
+        setLocationStatus("shared");
+        setUsingSavedLocation(false);
+        try {
+          localStorage.setItem(STORED_ORIGIN_KEY, coordinates);
+          localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, "granted");
+        } catch (cause) {
+          console.warn("Saved location could not be stored:", cause);
+        }
+      },
+      (positionError) => {
+        setLocationStatus("unavailable");
+        setOrigin(null);
+        if (positionError.code === positionError.PERMISSION_DENIED) {
+          try {
+            localStorage.removeItem(STORED_ORIGIN_KEY);
+            localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, "denied");
+          } catch (cause) {
+            console.warn("Location preference could not be stored:", cause);
+          }
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 300000 }
+    );
+  };
+
+  const handleSubmit = async () => {
+    if (!id || !values) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setError("Your session has ended. Sign in again to save this plan.");
+      return;
+    }
+    setError("");
+    setSubmitting(true);
+    try {
       const toList = (value: string) =>
-        (value || '').split(',').map(s => s.trim()).filter(Boolean);
-
-      const { instructions, required_documents, ...scalarValues } = values;
+        value.split(",").map((item) => item.trim()).filter(Boolean);
+      const {
+        instructions,
+        required_documents: requiredDocuments,
+        ...scalarValues
+      } = values;
+      // No userId: the backend derives the owner from the ID token.
       const editedFields: Record<string, unknown> = {
-        userId: currentUser.uid,
         ...scalarValues,
-        exam_date: values.exam_date ? toISODate(values.exam_date) : '',
-        required_documents: toList(required_documents),
+        exam_title: values.exam_title.trim(),
+        reporting_time: values.reporting_time.trim(),
+        exam_start_time: values.exam_start_time.trim(),
+        exam_date: toISODate(values.exam_date.trim()),
+        required_documents: normalizeDocuments(toList(requiredDocuments)),
         extracted_instructions: toList(instructions),
-        // Coordinates are accepted by Google Directions as an origin string.
-        // null means the backend should use its free reporting-time fallback.
-        origin: confirmationOrigin,
-        location_permission: confirmationOrigin ? 'granted' : 'denied',
-        location_shared: Boolean(confirmationOrigin),
+        origin: locationStatus === "shared" ? origin : null,
+        location_permission: locationStatus === "shared" && origin ? "granted" : "denied",
+        location_shared: locationStatus === "shared" && Boolean(origin),
       };
 
-      // confirmExam() wraps edited fields in { corrected_fields } as expected by the backend.
       await confirmExam(id, editedFields);
-
-      // ✅ Navigate to Success – it will fetch the latest document itself
       navigate(`/success/${id}`);
-    } catch (err: any) {
-      setError(err.message || 'Unable to create your plan right now.');
+    } catch (cause) {
+      console.error("Failed to save confirmed exam details:", cause);
+      setError(cause instanceof Error
+        ? cause.message
+        : "We couldn't create your plan right now. Please try again.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  // --- Loading / Error states (unchanged) ---
   if (loading) {
+    return <Screen><LoadingState message="Loading the exam details…" /></Screen>;
+  }
+
+  if (loadError || !exam || !values) {
     return (
-      <div className="min-h-screen bg-app flex items-center justify-center">
-        <div className="animate-spin h-10 w-10 border-4 border-accent/30 border-t-accent rounded-full" />
-      </div>
+      <Screen>
+        <ErrorState
+          title="Exam details aren't available"
+          message={loadError || "We couldn't load this exam plan."}
+          illustration={<img className="examora-clay examora-clay--empty" src={clayBackpack} alt="" aria-hidden="true" />}
+          onRetry={() => setReloadKey((key) => key + 1)}
+          retryLabel="Try again"
+          secondaryAction={
+            <Button variant="secondary" onClick={() => navigate("/home")}>
+              Back to home
+            </Button>
+          }
+        />
+      </Screen>
     );
   }
 
-  if (error && !exam) {
-    return (
-      <div className="min-h-screen bg-app flex items-center justify-center px-4">
-        <div className="glass p-8 text-center">
-          <p className="text-danger mb-4">{error}</p>
-          <button onClick={() => navigate('/upload')} className="btn-primary">Try Again</button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!exam) return null;
-
-  const lowConfidenceCount = fieldConfig.filter(
-    ({ key }) => getConfidenceValue(confidenceMap, key) <= 90
-  ).length;
-  const allLowConfidence = lowConfidenceCount === fieldConfig.length;
+  const lowConfidenceFields = fieldConfig.filter(({ confidenceKey }) => {
+    const confidence = getConfidenceValue(confidenceMap, confidenceKey);
+    return confidence !== null && confidence <= 90;
+  });
 
   return (
-    <div className="min-h-screen w-full flex justify-center bg-app-gradient relative">
-      <div className="w-full max-w-sm px-5 pt-8 pb-32">
-        <h1 className="font-display font-semibold text-xl text-text-primary leading-snug">
-          We've found your exam details.
-        </h1>
-        <p className="text-muted text-sm mt-1.5 leading-relaxed">
-          Please verify — especially the <span className="text-accent font-medium">amber</span> ones.
-        </p>
-
-        {allLowConfidence && (
-          <div className="mt-5 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3 flex items-start gap-3 animate-fadeInUp">
-            <span className="text-lg leading-none">⚠️</span>
-            <p className="text-sm text-accent leading-relaxed">
-              We had trouble reading this document clearly. Please double-check every field below.
-            </p>
-          </div>
-        )}
-
-        <section className="mt-5 rounded-2xl border border-accent/30 bg-accent/5 p-4">
-          <div className="flex gap-3">
-            <span className="text-xl" aria-hidden="true">📍</span>
-            <div>
-              <h2 className="text-sm font-semibold text-text-primary">Plan your journey</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted">
-                Allow Examora to know your location so we can tell you exactly when to leave.
-              </p>
-              {locationStatus === 'shared' ? (
-                <p className="mt-2 text-xs text-success">Location shared for this travel estimate.</p>
-              ) : locationStatus === 'unavailable' ? (
-                <p className="mt-2 text-xs text-muted">
-                  Location unavailable. We’ll use a reporting-time buffer instead.
-                </p>
-              ) : (
-                <button
-                  type="button"
-                  onClick={requestLocation}
-                  disabled={locationStatus === 'requesting'}
-                  className="mt-3 text-sm font-medium text-accent disabled:opacity-60"
-                >
-                  {locationStatus === 'requesting' ? 'Requesting location…' : 'Share my location'}
-                </button>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <div className="mt-6 space-y-3">
-          {fieldConfig.map(({ key, label }, i) => {
-            const confidence = getConfidenceValue(confidenceMap, key);
-            const isLow = confidence <= 90;
-            return (
-              <div
-                key={key}
-                className={`card !p-4 border-l-4 animate-fadeInUp ${isLow ? 'border-l-accent' : 'border-l-success'
-                  }`}
-                style={{ animationDelay: `${i * 40}ms` }}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs font-medium text-muted uppercase tracking-wide">
-                    {label}
-                  </label>
-                  {isLow && (
-                    <span className="text-accent text-xs flex items-center gap-1">
-                      ⚠️ Check this
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  value={values[key] || ''}
-                  onChange={e => handleFieldChange(key, e.target.value)}
-                  className="w-full bg-white/90 text-gray-900 rounded-xl px-4 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/60"
-                  placeholder={key === 'exam_date' ? 'DD-MM-YYYY' : undefined}
-                />
-              </div>
-            );
-          })}
-        </div>
-
-        <button
-          onClick={() => setShowRaw(s => !s)}
-          className="w-full mt-5 text-sm text-muted hover:text-text-primary transition-colors flex items-center justify-center gap-2"
+    <Screen className="examora-confirm-page">
+      <header className="examora-page-header">
+        <Button
+          variant="ghost"
+          className="examora-back-button"
+          onClick={() => navigate("/home")}
+          aria-label="Back to home"
         >
-          {showRaw ? 'Hide' : 'View'} raw OCR text
-          <span className={`transition-transform ${showRaw ? 'rotate-180' : ''}`}>▾</span>
-        </button>
+          <ArrowLeft size={19} aria-hidden="true" />
+          <span>Back</span>
+        </Button>
+        <span className="examora-upload-step">REVIEW DETAILS</span>
+      </header>
 
-        {showRaw && (
-          <pre className="mt-3 card !p-4 text-xs text-muted whitespace-pre-wrap font-body leading-relaxed animate-fadeInUp">
-            {exam?.raw_ocr_text || 'No OCR text available.'}
-          </pre>
-        )}
-      </div>
+      <section className="examora-confirm-intro">
+        <p className="examora-eyebrow">CHECK BEFORE SAVING</p>
+        <h1>Review your exam details</h1>
+        <p>Correct anything that doesn't look right. Fields marked for a check had a lower reading confidence.</p>
+      </section>
 
-      <div className="fixed bottom-0 left-0 right-0 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] z-40">
-        <div className="w-full max-w-sm glass !rounded-3xl p-4">
-          <button
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="btn-primary w-full"
-          >
-            {submitting ? 'Setting things up…' : 'Looks good, create plan'}
-          </button>
-          {error && <p className="text-danger text-sm mt-2 text-center">{error}</p>}
-        </div>
-      </div>
-
-      {submitting && (
-        <div className="fixed inset-0 z-50 bg-bg/90 backdrop-blur-md flex flex-col items-center justify-center px-8 animate-fadeInUp">
-          <div className="h-10 w-10 rounded-full border-2 border-stroke/30 border-t-accent animate-spin mb-6" />
-          <p className="text-text-primary font-display font-medium text-center">
-            Setting up your calendar, reminders, and maps…
-          </p>
+      {lowConfidenceFields.length > 0 && (
+        <div className="examora-review-notice" role="status">
+          <AlertCircle size={19} aria-hidden="true" />
+          <p>{lowConfidenceFields.length} {lowConfidenceFields.length === 1 ? "field needs" : "fields need"} a closer look. You can edit any detail below.</p>
         </div>
       )}
-    </div>
+
+      <section className="examora-confirm-fields" aria-label="Extracted exam details">
+        {fieldConfig.map(({ key, label, confidenceKey, hint }) => {
+          const confidence = getConfidenceValue(confidenceMap, confidenceKey);
+          const needsReview = confidence !== null && confidence <= 90;
+          return (
+            <div
+              className={`examora-confirm-field${needsReview ? " is-low-confidence" : ""}`}
+              key={key}
+            >
+              {needsReview && (
+                <span className="examora-confirm-field__flag">
+                  <AlertCircle size={14} aria-hidden="true" />
+                  Check this field
+                </span>
+              )}
+              <TextField
+                label={label}
+                hint={needsReview
+                  ? `${hint ? `${hint} · ` : ""}Please double-check this detail.`
+                  : hint}
+                value={values[key] || ""}
+                onChange={(event) => handleFieldChange(key, event.target.value)}
+                placeholder={key === "exam_date" ? "DD-MM-YYYY" : undefined}
+              />
+            </div>
+          );
+        })}
+      </section>
+
+      {usingSavedLocation && locationStatus === "shared" ? (
+        <p className="examora-saved-location" role="status">
+          <span className="examora-saved-location__check"><Check size={15} strokeWidth={3} aria-hidden="true" /></span>
+          Using your saved location for the leaving-time plan
+          <button type="button" className="examora-saved-location__change" onClick={requestLocation}>
+            Change
+          </button>
+        </p>
+      ) : (
+      <section className="examora-location-option" aria-labelledby="location-heading">
+        <span className="examora-location-option__icon"><MapPin size={20} aria-hidden="true" /></span>
+        <div className="examora-location-option__copy">
+          <h2 id="location-heading">Want a leaving-time plan?</h2>
+          <p>Share your location once and we’ll estimate the journey to your exam centre. This is optional; you can still create your plan without it.</p>
+          {locationStatus === "shared" && (
+            <p className="examora-location-option__status">Location shared for this plan.</p>
+          )}
+          {locationStatus === "unavailable" && (
+            <>
+              <p className="examora-location-option__status">Location isn’t available. Your exam, checklist and reminders will still be set up.</p>
+              {(values.reporting_time || values.gate_details) && (
+                <p className="examora-location-option__status">
+                  {values.reporting_time && `Reporting time: ${values.reporting_time}. `}
+                  {values.gate_details && `Gate details: ${values.gate_details}`}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={requestLocation}
+                className="examora-location-option__button"
+              >
+                Try sharing again
+              </button>
+            </>
+          )}
+          {locationStatus !== "shared" && locationStatus !== "unavailable" && (
+            <button
+              type="button"
+              onClick={requestLocation}
+              disabled={locationStatus === "requesting"}
+              className="examora-location-option__button"
+            >
+              {locationStatus === "requesting" ? "Requesting location…" : "Share my location"}
+            </button>
+          )}
+        </div>
+      </section>
+
+      )}
+
+      <div className="examora-confirm-action">
+        <div className="examora-confirm-action__inner">
+          {error && <p className="examora-inline-error" role="alert">{error}</p>}
+          <Button onClick={handleSubmit} loading={submitting}>
+            {submitting ? "Saving your plan…" : "Save exam plan"}
+          </Button>
+        </div>
+      </div>
+    </Screen>
   );
 };
 

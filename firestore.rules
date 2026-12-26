@@ -12,6 +12,18 @@ service cloud.firestore {
     match /users/{uid} {
       allow create, read, update, delete: if request.auth != null
         && request.auth.uid == uid;
+
+      match /notifications/{notificationId} {
+        allow read: if request.auth != null
+          && request.auth.uid == uid;
+        allow update: if request.auth != null
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+        // Owner-only delete so account deletion can remove the centre;
+        // clients still cannot create notifications (backend-only).
+        allow delete: if request.auth != null
+          && request.auth.uid == uid;
+      }
     }
   }
 }

@@ -1,100 +1,155 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
+import {
+  hasSeenOnboarding,
+  markOnboardingSeen,
+  returnPathFromState,
+} from "../utils/entryFlow";
+import onboarding1 from "../assets/onboarding/onboarding-1.webp";
+import onboarding2 from "../assets/onboarding/onboarding-2.webp";
+import onboarding3 from "../assets/onboarding/onboarding-3.webp";
+import "./Onboarding.css";
 
-interface Slide {
-  icon: string;
-  heading: string;
+const slides: {
+  headingLead: string;
+  headingBold: string;
+  headingTail?: string;
   body: string;
-  accentLine?: string;
-}
-
-const slides: Slide[] = [
+  image: string;
+  imageAlt: string;
+  buttonLabel: string;
+}[] = [
   {
-    icon: "🔍",
-    heading: "Admit cards hide what matters.",
-    body: "Gate numbers, dress codes, reporting times — buried in dense text you skim past when it counts most.",
-    accentLine: "We find them instantly.",
+    headingLead: "Find the ",
+    headingBold: "details",
+    headingTail: " that matter.",
+    body: "Reporting time, gate rules and required documents — organised straight from your admit card.",
+    image: onboarding1,
+    imageAlt: "A student reading their admit card at a desk",
+    buttonLabel: "Next",
   },
   {
-    icon: "📋",
-    heading: "Upload once. Everything's clear.",
-    body: "Scan or upload your admit card and Examora extracts every detail into one clean, readable plan.",
+    headingLead: "Your ",
+    headingBold: "exam day",
+    headingTail: ", mapped out.",
+    body: "One clear plan for when to leave, where to go and when to arrive.",
+    image: onboarding2,
+    imageAlt: "A student walking towards the exam centre at sunrise",
+    buttonLabel: "Next",
   },
   {
-    icon: "🔔",
-    heading: "Reminders that feel reassuring.",
-    body: "Personalised nudges for documents, departure time, and the little things you'd hate to forget.",
+    headingLead: "Nothing important ",
+    headingBold: "left behind.",
+    body: "A simple checklist and timely reminders for the things you need.",
+    image: onboarding3,
+    imageAlt: "A student packing their exam bag with a checklist",
+    buttonLabel: "Get Started",
   },
 ];
 
-const Onboarding: React.FC = () => {
+export default function Onboarding() {
   const [index, setIndex] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, loading } = useAuth() as { user: unknown; loading: boolean };
   const slide = slides[index];
-  const isLast = index === slides.length - 1;
+  const returnTo = returnPathFromState(location.state);
+  // Captured once on mount: finishing onboarding marks it seen, and that
+  // must not trigger the already-seen redirect below mid-navigation.
+  const [seenOnMount] = useState(hasSeenOnboarding);
 
-  const next = () => {
-    if (isLast) {
-      navigate("/login");
-    } else {
-      setIndex((i) => i + 1);
+  useEffect(() => {
+    if (loading) return;
+    if (user) {
+      // Signed-in cold start goes straight home, never through here.
+      markOnboardingSeen();
+      navigate("/home", { replace: true });
+    } else if (seenOnMount) {
+      navigate("/login", { replace: true, state: { from: returnTo } });
     }
+  }, [loading, user, seenOnMount, navigate, returnTo]);
+
+  const finish = () => {
+    markOnboardingSeen();
+    navigate("/login", { replace: true, state: { from: returnTo } });
   };
 
+  const continueFrom = () => {
+    if (index === slides.length - 1) {
+      finish();
+      return;
+    }
+    setIndex((current) => current + 1);
+  };
+
+  if (loading || user || seenOnMount) return null;
+
   return (
-    <div className="min-h-screen w-full flex justify-center bg-app-gradient">
-      <div className="w-full max-w-sm px-6 flex flex-col min-h-screen">
-        <div className="flex justify-end pt-6">
-          <button
-            onClick={() => navigate("/login")}
-            className="text-sm text-muted hover:text-text-primary transition-colors"
-          >
-            Skip
-          </button>
+    <main className="examora-onboarding-photo">
+      <section
+        className="examora-onboarding-photo__screen"
+        aria-label="Examora onboarding"
+      >
+        <div className="examora-onboarding-photo__media" key={slide.image}>
+          <img
+            className="examora-onboarding-photo__image"
+            src={slide.image}
+            alt={slide.imageAlt}
+          />
+          <div className="examora-onboarding-photo__fade" aria-hidden="true" />
         </div>
 
         <div
-          key={index}
-          className="flex-1 flex flex-col items-center justify-center text-center animate-fadeInUp"
+          className="examora-onboarding-photo__progress"
+          role="progressbar"
+          aria-label={`Onboarding slide ${index + 1} of ${slides.length}`}
+          aria-valuemin={1}
+          aria-valuemax={slides.length}
+          aria-valuenow={index + 1}
         >
-          <div className="text-6xl mb-8 select-none">{slide.icon}</div>
-          <h2 className="font-display font-semibold text-2xl leading-snug text-text-primary mb-4">
-            {slide.heading}
-          </h2>
-          <p className="text-muted text-[15px] leading-relaxed max-w-[280px]">
-            {slide.body}
-          </p>
-          {slide.accentLine && (
-            <p className="mt-3 text-accent font-medium text-[15px]">
-              {slide.accentLine}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-center gap-2 mb-8">
-          {slides.map((_, i) => (
-            <span
-              key={i}
-              className={`h-1.5 rounded-full transition-all duration-300 ${i === index ? "w-6 bg-accent" : "w-1.5 bg-stroke/40"
-                }`}
+          {slides.map((item, itemIndex) => (
+            <button
+              key={item.headingBold}
+              type="button"
+              className={
+                itemIndex <= index
+                  ? "examora-onboarding-photo__segment examora-onboarding-photo__segment--active"
+                  : "examora-onboarding-photo__segment"
+              }
+              aria-label={`Go to slide ${itemIndex + 1}`}
+              onClick={() => setIndex(itemIndex)}
             />
           ))}
         </div>
 
-        <div className="pb-10">
-          {isLast ? (
-            <button onClick={next} className="btn-primary w-full">
-              Get started free
-            </button>
-          ) : (
-            <button onClick={next} className="btn-primary w-full">
-              Next
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
+        <button
+          className="examora-onboarding-photo__skip"
+          onClick={finish}
+          type="button"
+        >
+          Skip
+        </button>
 
-export default Onboarding;
+        <div className="examora-onboarding-photo__copy" key={slide.headingBold}>
+          <h1 className="examora-onboarding-photo__heading">
+            {slide.headingLead}
+            <strong>{slide.headingBold}</strong>
+            {slide.headingTail}
+          </h1>
+          <p className="examora-onboarding-photo__description">{slide.body}</p>
+        </div>
+
+        <footer className="examora-onboarding-photo__footer">
+          <button
+            className="examora-onboarding-photo__continue"
+            onClick={continueFrom}
+            type="button"
+          >
+            {slide.buttonLabel}
+          </button>
+        </footer>
+      </section>
+    </main>
+  );
+}

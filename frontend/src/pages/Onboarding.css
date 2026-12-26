@@ -1,0 +1,25 @@
+/* Onboarding — full-bleed photo, fading into white (reference 2).
+   No illustration, no card. Segmented progress over the image, Skip top-right,
+   centred mixed-weight heading, black pill button. */
+.examora-onboarding-photo{min-height:100dvh;background:#fff;font-family:"Plus Jakarta Sans",-apple-system,"Segoe UI",sans-serif}
+.examora-onboarding-photo__screen{position:relative;display:flex;flex-direction:column;min-height:100dvh;max-width:560px;margin:0 auto;background:#fff;overflow:hidden}
+.examora-onboarding-photo__media{position:relative;height:64dvh;min-height:420px;flex:none;animation:examora-onboarding-fade .5s ease both}
+.examora-onboarding-photo__image{width:100%;height:100%;display:block;object-fit:cover;object-position:center 30%}
+.examora-onboarding-photo__fade{position:absolute;inset:auto 0 0 0;height:34%;background:linear-gradient(to bottom,rgba(255,255,255,0),#fff 88%);pointer-events:none}
+.examora-onboarding-photo__progress{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:22px;right:84px;display:flex;gap:8px;z-index:3}
+.examora-onboarding-photo__segment{flex:1;height:4px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.45);cursor:pointer;transition:background-color .25s ease}
+.examora-onboarding-photo__segment--active{background:#fff}
+.examora-onboarding-photo__skip{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:18px;z-index:3;padding:8px 6px;border:0;background:transparent;color:#111114;font:inherit;font-size:14.5px;font-weight:500;text-shadow:0 1px 12px rgba(255,255,255,.85);cursor:pointer}
+.examora-onboarding-photo__copy{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:6px 34px 0;margin-top:-34px;position:relative;z-index:2;animation:examora-onboarding-rise .45s cubic-bezier(.22,.8,.3,1) both}
+.examora-onboarding-photo__heading{margin:0;font-size:clamp(29px,7.8vw,34px);line-height:1.16;letter-spacing:-.03em;font-weight:400;color:#111114;max-width:340px}
+.examora-onboarding-photo__heading strong{font-weight:700}
+.examora-onboarding-photo__description{margin:12px 0 0;font-size:14.5px;line-height:1.55;color:#8b8b93;max-width:320px}
+.examora-onboarding-photo__footer{padding:22px 22px calc(env(safe-area-inset-bottom,0px) + 26px)}
+.examora-onboarding-photo__continue{width:100%;min-height:58px;border:0;border-radius:999px;background:#111114;color:#fff;font:inherit;font-size:15.5px;font-weight:600;letter-spacing:-.01em;cursor:pointer;transition:transform .15s ease,background-color .18s ease}
+.examora-onboarding-photo__continue:hover{background:#26262b}
+.examora-onboarding-photo__continue:active{transform:scale(.985)}
+.examora-onboarding-photo__continue:focus-visible,.examora-onboarding-photo__skip:focus-visible,.examora-onboarding-photo__segment:focus-visible{outline:2px solid #111114;outline-offset:3px}
+@keyframes examora-onboarding-fade{from{opacity:.35}to{opacity:1}}
+@keyframes examora-onboarding-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (min-width:1024px){.examora-onboarding-photo__screen{max-width:520px}.examora-onboarding-photo__media{height:66dvh}}
+@media (prefers-reduced-motion:reduce){.examora-onboarding-photo__media,.examora-onboarding-photo__copy{animation:none}}

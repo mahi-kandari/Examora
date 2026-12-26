@@ -1,33 +1,54 @@
-import React, { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { BrandMark } from "../components/EntryIllustration";
+import { useAuth } from "../contexts/AuthContext";
+import { hasSeenOnboarding, markOnboardingSeen } from "../utils/entryFlow";
+import "../styles/brand-screens.css";
 
-const Splash: React.FC = () => {
+// Brief brand splash while auth state resolves, then route by session:
+// signed in -> home directly; signed out -> onboarding once, then login.
+const MIN_SPLASH_MS = 900;
+
+const Splash = () => {
   const navigate = useNavigate();
+  const { user, loading } = useAuth() as { user: unknown; loading: boolean };
+  const startedAt = useRef(Date.now());
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      navigate("/onboarding");
-    }, 1800);
-    return () => clearTimeout(t);
-  }, [navigate]);
+    if (loading) return undefined;
+    const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - startedAt.current));
+    const timeout = window.setTimeout(() => {
+      if (user) {
+        markOnboardingSeen();
+        navigate("/home", { replace: true });
+      } else if (hasSeenOnboarding()) {
+        navigate("/login", { replace: true });
+      } else {
+        navigate("/onboarding", { replace: true });
+      }
+    }, wait);
+    return () => window.clearTimeout(timeout);
+  }, [loading, user, navigate]);
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-app-gradient px-6">
-      <div className="flex-1 flex flex-col items-center justify-center">
-        <h1 className="font-display font-semibold text-[48px] leading-none text-text-primary animate-glowPulse">
-          Examora
-        </h1>
-        <p className="mt-4 text-muted text-sm tracking-wide">
-          Preparing your command centre…
-        </p>
+    <main className="examora-splash">
+      <div className="examora-splash__center">
+        <BrandMark className="examora-brand-mark examora-brand-mark--splash" />
+        <h1>Examora</h1>
+        <p className="examora-splash__tagline">Your calm, clear exam-day plan.</p>
       </div>
-
-      <div className="w-full max-w-[180px] h-1 rounded-full bg-stroke/30 overflow-hidden mb-16">
-        <div className="h-full w-1/2 bg-accent-gradient rounded-full animate-shimmer" />
+      <div
+        className="examora-splash__progress"
+        role="progressbar"
+        aria-label="Loading Examora"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={62}
+      >
+        <span className="examora-splash__progress-fill" />
       </div>
-    </div>
+    </main>
   );
 };
 
 export default Splash;
-
