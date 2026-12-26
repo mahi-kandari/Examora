@@ -1,15 +1,34 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { BrandMark } from "../components/EntryIllustration";
+import { useAuth } from "../contexts/AuthContext";
+import { hasSeenOnboarding, markOnboardingSeen } from "../utils/entryFlow";
 import "../styles/brand-screens.css";
+
+// Brief brand splash while auth state resolves, then route by session:
+// signed in -> home directly; signed out -> onboarding once, then login.
+const MIN_SPLASH_MS = 900;
 
 const Splash = () => {
   const navigate = useNavigate();
+  const { user, loading } = useAuth() as { user: unknown; loading: boolean };
+  const startedAt = useRef(Date.now());
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => navigate("/onboarding"), 1800);
+    if (loading) return undefined;
+    const wait = Math.max(0, MIN_SPLASH_MS - (Date.now() - startedAt.current));
+    const timeout = window.setTimeout(() => {
+      if (user) {
+        markOnboardingSeen();
+        navigate("/home", { replace: true });
+      } else if (hasSeenOnboarding()) {
+        navigate("/login", { replace: true });
+      } else {
+        navigate("/onboarding", { replace: true });
+      }
+    }, wait);
     return () => window.clearTimeout(timeout);
-  }, [navigate]);
+  }, [loading, user, navigate]);
 
   return (
     <main className="examora-splash">

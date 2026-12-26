@@ -1,3 +1,5 @@
+import examoraLogo from "../assets/brand/examora-logo-black.webp";
+
 export type EntryIllustrationName =
   | "ill-folder"
   | "ill-bag"
@@ -41,7 +43,7 @@ export function BrandMark({ className = "" }: BrandMarkProps) {
   return (
     <img
       className={className}
-      src="/design-assets/illustrations/examora-logo.svg"
+      src={examoraLogo}
       alt="Examora logo"
     />
   );

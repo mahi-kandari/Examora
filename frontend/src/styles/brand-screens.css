@@ -2,7 +2,7 @@
   display: flex;
   min-height: 100svh;
   justify-content: center;
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 
 .examora-entry-screen {
@@ -11,7 +11,7 @@
   min-height: 100svh;
   flex-direction: column;
   padding: 14px 22px 22px;
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-family: var(--examora-font-family);
 }
@@ -22,7 +22,7 @@
   position: relative;
   box-sizing: border-box;
   min-height: 100svh;
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-family: var(--examora-font-family);
   -webkit-font-smoothing: antialiased;
@@ -79,7 +79,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: var(--examora-radius-pill);
-  background: var(--examora-cream-deep);
+  background: var(--examora-grey-pill);
   transform: translateX(-50%);
 }
 
@@ -88,7 +88,7 @@
   width: 62%;
   height: 100%;
   border-radius: inherit;
-  background: var(--examora-amber);
+  background: var(--examora-ink);
 }
 
 .examora-auth {
@@ -118,7 +118,7 @@
 
 .examora-auth__eyebrow {
   margin: 0;
-  color: var(--examora-orange);
+  color: var(--examora-ink);
   font-size: 12px;
   font-weight: var(--examora-weight-heavy);
   letter-spacing: .12em;
@@ -189,7 +189,7 @@
 
 .examora-auth__message {
   margin: 14px 0 0;
-  color: var(--examora-sage);
+  color: var(--examora-green);
   font-size: var(--examora-font-small);
   line-height: 1.5;
 }
@@ -220,7 +220,7 @@
   min-height: 52px;
   justify-content: center;
   border: 1.5px solid var(--examora-line);
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-size: 15px;
   font-weight: var(--examora-weight-medium);
@@ -230,7 +230,7 @@
   color: #4285f4;
   font-family: Arial, sans-serif;
   font-size: 17px;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .examora-auth__legal {
@@ -250,11 +250,11 @@
 }
 
 .examora-permissions__illustration-panel--amber {
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
 }
 
 .examora-permissions__illustration-panel--peach {
-  background: var(--examora-peach-tint);
+  background: var(--examora-pink);
 }
 
 .examora-permissions__illustration {
@@ -322,7 +322,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--examora-amber);
+  background: var(--examora-ink);
   animation: examora-loading-dot .9s ease-in-out infinite alternate;
 }
 
@@ -333,7 +333,7 @@
 .examora-auth button:focus-visible,
 .examora-auth input:focus-visible,
 .examora-permissions button:focus-visible {
-  outline: 2px solid var(--examora-amber);
+  outline: 2px solid var(--examora-ink);
   outline-offset: 3px;
 }
 
@@ -344,7 +344,7 @@
 
 @media (max-width: 760px) {
   .examora-entry-page {
-    background: var(--examora-paper);
+    background: var(--examora-white);
   }
 }
 

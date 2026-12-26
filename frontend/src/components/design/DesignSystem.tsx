@@ -3,10 +3,12 @@ import {
   CircleAlert,
   Check,
   Circle,
+  ClipboardList,
   Eye,
   EyeOff,
   Flag,
   Home,
+  ScanLine,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -17,6 +19,7 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -25,7 +28,8 @@ import {
   type ReactNode,
 } from "react";
 
-import examoraLogo from "../../assets/examora-logo.png";
+import examoraLogo from "../../assets/brand/examora-logo-black.webp";
+import { QuoteLoader } from "../QuoteLoader";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -174,7 +178,7 @@ export function SegmentedSwitch<Value extends string>({
         return (
           <button
             key={option.value}
-            className="examora-segmented__option"
+            className={`examora-segmented__option${selected ? " is-selected" : ""}`}
             type="button"
             role="radio"
             aria-checked={selected}
@@ -214,6 +218,7 @@ export interface ExamCardProps {
   detail?: string;
   status: ExamStatus;
   statusLabel: string;
+  tone?: "lavender" | "pink" | "blue" | "mint" | "peach";
   onOpen?: () => void;
   onDelete?: () => void;
 }
@@ -227,12 +232,13 @@ export function ExamCard({
   detail,
   status,
   statusLabel,
+  tone = "lavender",
   onOpen,
   onDelete,
 }: ExamCardProps) {
   return (
     <article className={`examora-exam-card${onDelete ? " examora-exam-card--deletable" : ""}`}>
-      <div className="examora-exam-card__date" aria-label={dateLabel}>
+      <div className={`examora-exam-card__date examora-exam-card__date--${tone}`} aria-label={dateLabel}>
         {dateDay && dateMonth ? (
           <>
             <strong>{dateDay}</strong>
@@ -277,42 +283,147 @@ export function ExamCard({
   );
 }
 
+/* Five equal slots, identical treatment: Home, Exams, Scan, Calendar,
+   Profile. Scan is a regular item — no highlight, no circle, no raise.
+   Labels render for the desktop top nav only; mobile is icon-only. */
 const navigationItems = [
-  { to: "/home", label: "Home", icon: Home, exact: true },
-  { to: "/exams", label: "Exams", icon: CalendarDays, exact: false },
-  { to: "/profile", label: "Profile", icon: UserRound, exact: true },
+  { to: "/home", label: "Home", ariaLabel: "Home", icon: Home, exact: true },
+  { to: "/exams", label: "Exams", ariaLabel: "Exams", icon: ClipboardList, exact: false },
+  { to: "/upload", label: "Scan", ariaLabel: "Scan admit card", icon: ScanLine, exact: true },
+  { to: "/calendar", label: "Calendar", ariaLabel: "Calendar", icon: CalendarDays, exact: true },
+  { to: "/profile", label: "Profile", ariaLabel: "Profile", icon: UserRound, exact: true },
 ];
+
+/* The nav remounts with each Screen, so the gliding circle remembers where it
+   last settled (module scope survives route changes) and slides from there
+   to the newly active item instead of jumping. */
+let lastPillRect: { x: number; width: number; viewportWidth: number } | null =
+  null;
 
 export function BottomNavigation() {
   const location = useLocation();
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const linkRefs = useRef(new Map<string, HTMLAnchorElement>());
+  const [pill, setPill] = useState<{ x: number; width: number } | null>(null);
+  const [gliding, setGliding] = useState(false);
+
+  const isActive = (to: string, exact: boolean) =>
+    exact
+      ? location.pathname === to
+      : location.pathname === to || location.pathname.startsWith(`${to}/`);
+
+  const activeTo = navigationItems.find((item) =>
+    isActive(item.to, item.exact),
+  )?.to;
+
+  /* Mobile: a fixed 48px white circle centred in the active slot.
+     Desktop: the pill spans the labelled link. */
+  const measurePill = (list: HTMLUListElement, link: HTMLAnchorElement) => {
+    const listRect = list.getBoundingClientRect();
+    const linkRect = link.getBoundingClientRect();
+    if (window.innerWidth < 1024) {
+      const size = 48;
+      return {
+        x: linkRect.left - listRect.left + linkRect.width / 2 - size / 2,
+        width: size,
+      };
+    }
+    return { x: linkRect.left - listRect.left, width: linkRect.width };
+  };
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const link = activeTo ? linkRefs.current.get(activeTo) : undefined;
+    if (!list || !link) {
+      setPill(null);
+      return;
+    }
+    const target = measurePill(list, link);
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const previous =
+      !reducedMotion &&
+      lastPillRect &&
+      Math.abs(lastPillRect.viewportWidth - window.innerWidth) < 40 &&
+      Math.abs(lastPillRect.x - target.x) > 2
+        ? { x: lastPillRect.x, width: lastPillRect.width }
+        : null;
+
+    if (previous) {
+      setGliding(false);
+      setPill(previous);
+      const frame = requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setGliding(true);
+          setPill(target);
+        });
+      });
+      lastPillRect = { ...target, viewportWidth: window.innerWidth };
+      return () => cancelAnimationFrame(frame);
+    }
+
+    setGliding(false);
+    setPill(target);
+    lastPillRect = { ...target, viewportWidth: window.innerWidth };
+  }, [activeTo]);
+
+  useEffect(() => {
+    const onResize = () => {
+      const list = listRef.current;
+      const link = activeTo ? linkRefs.current.get(activeTo) : undefined;
+      if (!list || !link) return;
+      const target = measurePill(list, link);
+      setGliding(false);
+      setPill(target);
+      lastPillRect = { ...target, viewportWidth: window.innerWidth };
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [activeTo]);
+
+  const renderItem = ({ to, label, ariaLabel, icon: Icon, exact }: (typeof navigationItems)[number]) => {
+    const active = isActive(to, exact);
+    return (
+      <li className="examora-bottom-nav__item" key={to}>
+        <NavLink
+          ref={(node) => {
+            if (node) linkRefs.current.set(to, node);
+            else linkRefs.current.delete(to);
+          }}
+          className={`examora-bottom-nav__link${active ? " is-active" : ""}`}
+          to={to}
+          end={exact}
+          aria-label={ariaLabel}
+          aria-current={active ? "page" : undefined}
+        >
+          <span className="examora-bottom-nav__icon">
+            <Icon size={22} aria-hidden="true" />
+          </span>
+          <span className="examora-bottom-nav__label">{label}</span>
+        </NavLink>
+      </li>
+    );
+  };
 
   return (
     <nav className="examora-bottom-nav" aria-label="Main navigation">
       <NavLink className="examora-bottom-nav__brand" to="/home" aria-label="Examora home">
-        <img src="/design-assets/illustrations/examora-logo.svg" alt="" />
+        <img src={examoraLogo} alt="" />
         <span>Examora</span>
       </NavLink>
-      <ul className="examora-bottom-nav__list">
-        {navigationItems.map(({ to, label, icon: Icon, exact }) => {
-          const active = exact
-            ? location.pathname === to
-            : location.pathname === to || location.pathname.startsWith(`${to}/`);
-          return (
-            <li className="examora-bottom-nav__item" key={to}>
-              <NavLink
-                className="examora-bottom-nav__link"
-                to={to}
-                end={exact}
-                aria-current={active ? "page" : undefined}
-              >
-                <span className="examora-bottom-nav__icon">
-                  <Icon size={20} aria-hidden="true" />
-                </span>
-                <span>{label}</span>
-              </NavLink>
-            </li>
-          );
-        })}
+      <ul className="examora-bottom-nav__list" ref={listRef}>
+        {pill && (
+          <span
+            aria-hidden="true"
+            className={`examora-bottom-nav__pill${gliding ? " is-gliding" : ""}`}
+            style={{
+              width: `${pill.width}px`,
+              transform: `translate(${pill.x}px, -50%)`,
+            }}
+          />
+        )}
+        {navigationItems.map(renderItem)}
       </ul>
     </nav>
   );
@@ -461,7 +572,7 @@ export function ChecklistRow({
 }
 
 export interface EmptyStateProps {
-  title: string;
+  title: ReactNode;
   message: string;
   illustration?: ReactNode;
   action?: ReactNode;
@@ -537,13 +648,7 @@ export function LoadingState({
   message = "Loading your exam plans…",
   showBrand = true,
 }: LoadingStateProps) {
-  return (
-    <div className="examora-loading" role="status" aria-label={message}>
-      {showBrand && <img className="examora-loading__mark" src={examoraLogo} alt="" />}
-      <span className="examora-loading__spinner" aria-hidden="true" />
-      <p className="examora-loading__message">{message}</p>
-    </div>
-  );
+  return <QuoteLoader message={message} showBrand={showBrand} />;
 }
 
 export interface ConfirmationDialogProps {

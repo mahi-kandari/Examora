@@ -49,8 +49,8 @@
   place-items: center;
   border: 1px solid var(--examora-line);
   border-radius: 16px;
-  background: var(--examora-peach-tint);
-  color: var(--examora-brown);
+  background: var(--examora-pink);
+  color: var(--examora-black);
   font-size: 13px;
   font-weight: var(--examora-weight-heavy);
 }
@@ -106,7 +106,7 @@
   margin-bottom: 0;
   padding: 18px 10px 6px;
   border-radius: 24px;
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
 }
 
 .examora-home-empty--first .examora-state__title {
@@ -137,7 +137,7 @@
   padding: 16px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-size: 14px;
   text-align: left;
@@ -155,7 +155,7 @@
 }
 
 .examora-home-action.examora-button:hover:not(:disabled) {
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 
 .examora-home-action__icon {
@@ -164,8 +164,8 @@
   height: 40px;
   place-items: center;
   border-radius: 13px;
-  background: var(--examora-amber-tint);
-  color: var(--examora-brown);
+  background: var(--examora-lavender);
+  color: var(--examora-black);
 }
 
 .examora-home-section {
@@ -184,10 +184,10 @@
   display: grid;
   gap: 18px;
   padding: 20px;
-  border: 1px solid var(--examora-brown);
+  border: 1px solid var(--examora-black);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-brown);
-  color: var(--examora-paper);
+  background: var(--examora-black);
+  color: var(--examora-white);
 }
 
 .examora-countdown-card__top {
@@ -215,9 +215,9 @@
   stroke-linecap: round;
 }
 
-.examora-countdown-ring__track { stroke: var(--examora-brown-secondary); }
+.examora-countdown-ring__track { stroke: var(--examora-black-hover); }
 .examora-countdown-ring__value {
-  stroke: var(--examora-amber);
+  stroke: var(--examora-ink);
   transition: stroke-dashoffset .3s ease;
 }
 
@@ -228,11 +228,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--examora-paper);
+  color: var(--examora-white);
 }
 
 .examora-countdown-ring strong {
-  color: var(--examora-paper);
+  color: var(--examora-white);
   font-size: 24px;
   line-height: 1;
 }
@@ -247,18 +247,18 @@
 .examora-countdown-copy { min-width: 0; }
 .examora-countdown-copy h2 {
   margin: 0 0 7px;
-  color: var(--examora-paper);
+  color: var(--examora-white);
   font-size: 16px;
   font-weight: var(--examora-weight-heavy);
   line-height: 1.3;
 }
 .examora-countdown-copy > p:not(.examora-eyebrow) {
   margin: 0;
-  color: var(--examora-cream);
+  color: var(--examora-white);
   font-size: var(--examora-font-caption);
 }
 .examora-countdown-copy > p strong {
-  color: var(--examora-paper);
+  color: var(--examora-white);
 }
 
 .examora-countdown-units {
@@ -273,18 +273,18 @@
   justify-items: center;
   padding: 9px 5px;
   border-radius: 12px;
-  background: var(--examora-brown-secondary);
+  background: var(--examora-black-hover);
 }
 
 .examora-countdown-units b {
-  color: var(--examora-paper);
+  color: var(--examora-white);
   font-size: 19px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .examora-countdown-units span {
-  color: var(--examora-cream);
+  color: var(--examora-white);
   font-size: 10px;
   font-weight: var(--examora-weight-bold);
 }
@@ -295,7 +295,7 @@
   padding: 20px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 
 .examora-featured-exam__top,
@@ -310,7 +310,7 @@
 .examora-count-pill {
   padding: 6px 10px;
   border-radius: var(--examora-radius-pill);
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
   color: var(--examora-upcoming-ink);
   font-size: 11px;
   font-weight: var(--examora-weight-heavy);
@@ -333,7 +333,7 @@
   font-size: var(--examora-font-caption);
   line-height: 1.5;
 }
-.examora-featured-exam__detail svg { flex: none; color: var(--examora-amber); }
+.examora-featured-exam__detail svg { flex: none; color: var(--examora-ink); }
 
 .examora-exam-list,
 .examora-exam-group {
@@ -396,12 +396,12 @@
   padding: 17px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-profile-card {
   align-items: stretch;
   flex-direction: column;
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 .examora-profile-identity {
   display: flex;
@@ -439,7 +439,7 @@
   min-width: 0;
   padding: 11px 12px;
   border-radius: 14px;
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-profile-stats small {
   color: var(--examora-ink-muted);
@@ -458,8 +458,8 @@
   flex: none;
   place-items: center;
   border-radius: 14px;
-  background: var(--examora-amber-tint);
-  color: var(--examora-brown);
+  background: var(--examora-lavender);
+  color: var(--examora-black);
 }
 .examora-settings-card > .examora-toggle-row {
   flex: none;
@@ -510,7 +510,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--examora-orange);
+  color: var(--examora-ink);
   font-weight: var(--examora-weight-bold);
   text-decoration: underline;
 }
@@ -519,7 +519,7 @@
   margin: 0;
   padding: 11px 13px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
   color: var(--examora-warning-ink);
   font-size: var(--examora-font-small);
   line-height: 1.5;
@@ -589,7 +589,7 @@
   padding: 26px;
   border: 1.5px dashed var(--examora-line);
   border-radius: var(--examora-radius-large);
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink-secondary);
   cursor: pointer;
   text-align: center;
@@ -597,11 +597,11 @@
 }
 .examora-dropzone:hover,
 .examora-dropzone.is-active {
-  border-color: var(--examora-amber);
-  background: var(--examora-amber-tint);
+  border-color: var(--examora-ink);
+  background: var(--examora-lavender);
 }
 .examora-dropzone:focus-visible {
-  outline: 2px solid var(--examora-amber);
+  outline: 2px solid var(--examora-ink);
   outline-offset: 3px;
 }
 .examora-dropzone__icon,
@@ -611,8 +611,8 @@
   height: 54px;
   place-items: center;
   border-radius: 17px;
-  background: var(--examora-amber-tint);
-  color: var(--examora-brown);
+  background: var(--examora-lavender);
+  color: var(--examora-black);
 }
 .examora-dropzone strong {
   color: var(--examora-ink);
@@ -633,7 +633,7 @@
   margin-top: 4px;
   padding: 10px 18px;
   border-radius: var(--examora-radius-pill);
-  background: var(--examora-brown);
+  background: var(--examora-black);
   color: var(--examora-on-primary);
   font-size: 14px;
   font-weight: var(--examora-weight-bold);
@@ -644,13 +644,13 @@
   gap: 10px;
   padding: 13px 15px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
   color: var(--examora-ink-secondary);
 }
 .examora-upload-info > svg {
   flex: none;
   margin-top: 2px;
-  color: var(--examora-brown);
+  color: var(--examora-black);
 }
 .examora-upload-info p {
   margin: 0;
@@ -672,7 +672,7 @@
   padding: 20px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-upload-progress__top {
   display: flex;
@@ -710,7 +710,7 @@
   place-items: center;
   border: 0;
   border-radius: 12px;
-  background: var(--examora-cream);
+  background: var(--examora-white);
   color: var(--examora-ink-secondary);
   cursor: pointer;
 }
@@ -765,11 +765,11 @@
   padding: 14px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-review-notice {
-  border-color: var(--examora-amber);
-  background: var(--examora-amber-tint);
+  border-color: var(--examora-ink);
+  background: var(--examora-lavender);
   color: var(--examora-warning-ink);
 }
 .examora-review-notice svg {
@@ -788,8 +788,8 @@
   flex: none;
   place-items: center;
   border-radius: 14px;
-  background: var(--examora-peach-tint);
-  color: var(--examora-orange);
+  background: var(--examora-pink);
+  color: var(--examora-ink);
 }
 .examora-location-option__copy { min-width: 0; }
 .examora-location-option__copy h2 {
@@ -806,7 +806,7 @@
 }
 .examora-location-option__status {
   margin-top: 7px !important;
-  color: var(--examora-sage) !important;
+  color: var(--examora-green) !important;
   font-weight: var(--examora-weight-bold);
 }
 .examora-location-option__button {
@@ -814,7 +814,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--examora-brown);
+  color: var(--examora-black);
   font-size: 13px;
   font-weight: var(--examora-weight-heavy);
   text-decoration: underline;
@@ -834,13 +834,13 @@
   padding: 4px 16px 15px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-confirm-field .examora-field { margin-top: 12px; }
-.examora-confirm-field.is-low-confidence { border-color: var(--examora-amber); }
+.examora-confirm-field.is-low-confidence { border-color: var(--examora-ink); }
 .examora-confirm-field.is-low-confidence .examora-field__input {
-  border-color: var(--examora-amber);
-  background: var(--examora-paper);
+  border-color: var(--examora-ink);
+  background: var(--examora-white);
 }
 .examora-confirm-field__flag {
   position: absolute;
@@ -858,7 +858,7 @@
   overflow: hidden;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-raw-ocr summary {
   padding: 15px 17px;
@@ -888,7 +888,7 @@
   justify-content: center;
   padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--examora-line-subtle);
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 .examora-confirm-action__inner {
   display: grid;
@@ -914,8 +914,8 @@
   place-items: center;
   border: 1px solid var(--examora-line-subtle);
   border-radius: 14px;
-  background: var(--examora-paper);
-  color: var(--examora-brown);
+  background: var(--examora-white);
+  color: var(--examora-black);
   cursor: pointer;
 }
 .examora-detail-overview,
@@ -925,7 +925,7 @@
   padding: 18px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-detail-overview__top {
   display: flex;
@@ -953,7 +953,7 @@
   color: var(--examora-ink-secondary);
   font-size: var(--examora-font-caption);
 }
-.examora-detail-overview__facts svg { color: var(--examora-amber); }
+.examora-detail-overview__facts svg { color: var(--examora-ink); }
 .examora-detail-section__heading,
 .examora-success-details__heading {
   display: flex;
@@ -968,8 +968,8 @@
   flex: none;
   place-items: center;
   border-radius: 14px;
-  background: var(--examora-amber-tint);
-  color: var(--examora-brown);
+  background: var(--examora-lavender);
+  color: var(--examora-black);
 }
 .examora-detail-section__heading h2,
 .examora-success-details__heading h2 {
@@ -999,13 +999,13 @@
   justify-content: center;
   padding: 9px 13px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-cream);
-  color: var(--examora-brown);
+  background: var(--examora-white);
+  color: var(--examora-black);
   font-size: 13px;
   font-weight: var(--examora-weight-heavy);
   text-decoration: none;
 }
-.examora-inline-link:hover { background: var(--examora-cream-deep); }
+.examora-inline-link:hover { background: var(--examora-grey-pill); }
 .examora-detail-checklist {
   display: grid;
   gap: 2px;
@@ -1044,7 +1044,7 @@
   gap: 12px;
   padding: 11px 13px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-cream);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-size: var(--examora-font-caption);
 }
@@ -1069,7 +1069,7 @@
   padding: 18px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-travel-plan__header,
 .examora-travel-recommendation,
@@ -1094,7 +1094,7 @@
   gap: 6px;
   padding: 8px 10px;
   border-radius: var(--examora-radius-pill);
-  background: var(--examora-cream);
+  background: var(--examora-white);
   color: var(--examora-ink-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -1104,11 +1104,11 @@
   flex-wrap: wrap;
   padding: 16px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
 }
 .examora-travel-recommendation > div { display: grid; gap: 4px; }
 .examora-travel-recommendation > div > strong {
-  color: var(--examora-brown);
+  color: var(--examora-black);
   font-size: 26px;
   font-weight: var(--examora-weight-heavy);
   letter-spacing: -.03em;
@@ -1126,17 +1126,17 @@
   align-items: center;
   padding: 4px 9px;
   border-radius: var(--examora-radius-pill);
-  background: var(--examora-cream);
+  background: var(--examora-white);
   color: var(--examora-ink-secondary);
   font-size: 10px;
   font-weight: var(--examora-weight-heavy);
 }
 .examora-data-source--live {
-  background: var(--examora-sage-tint);
-  color: var(--examora-sage);
+  background: var(--examora-mint);
+  color: var(--examora-green);
 }
 .examora-data-source--estimated {
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
   color: var(--examora-warning-ink);
 }
 .examora-route-label {
@@ -1153,7 +1153,7 @@
   align-items: center;
   gap: 6px;
 }
-.examora-route-label > span svg { flex: none; color: var(--examora-orange); }
+.examora-route-label > span svg { flex: none; color: var(--examora-ink); }
 .examora-route-label > span { overflow-wrap: anywhere; }
 .examora-route-label strong { flex: none; color: var(--examora-ink); }
 .examora-milestones {
@@ -1167,7 +1167,7 @@
   min-width: 0;
   padding: 11px;
   border-radius: 13px;
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 .examora-milestones span {
   color: var(--examora-ink-muted);
@@ -1195,7 +1195,7 @@
   font-size: 14px;
   font-weight: var(--examora-weight-heavy);
 }
-.examora-departure-simulation__heading h3 svg { color: var(--examora-orange); }
+.examora-departure-simulation__heading h3 svg { color: var(--examora-ink); }
 .examora-reset-simulation {
   display: inline-flex;
   align-items: center;
@@ -1211,7 +1211,7 @@
 .examora-simulation-range { display: grid; gap: 7px; }
 .examora-simulation-range input {
   width: 100%;
-  accent-color: var(--examora-amber);
+  accent-color: var(--examora-ink);
 }
 .examora-simulation-range__labels {
   display: flex;
@@ -1224,7 +1224,7 @@
   flex-wrap: wrap;
   padding: 12px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 .examora-simulation-result > div {
   display: grid;
@@ -1243,7 +1243,7 @@
   font-size: 12px;
   font-weight: var(--examora-weight-heavy);
 }
-.examora-arrival-status--safe { color: var(--examora-sage); }
+.examora-arrival-status--safe { color: var(--examora-green); }
 .examora-arrival-status--tight { color: var(--examora-warning-ink); }
 .examora-arrival-status--late { color: var(--examora-red); }
 .examora-arrival-status--unknown { color: var(--examora-ink-muted); }
@@ -1274,8 +1274,8 @@
   place-items: center;
   margin-bottom: 5px;
   border-radius: 50%;
-  background: var(--examora-sage-tint);
-  color: var(--examora-sage);
+  background: var(--examora-mint);
+  color: var(--examora-green);
 }
 .examora-success-message h1 {
   margin: 0;
@@ -1295,7 +1295,7 @@
   overflow: hidden;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-success-summary > div {
   display: grid;
@@ -1326,7 +1326,7 @@
   padding: 17px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-success-travel__heading {
   display: flex;
@@ -1340,8 +1340,8 @@
   flex: none;
   place-items: center;
   border-radius: 14px;
-  background: var(--examora-amber-tint);
-  color: var(--examora-brown);
+  background: var(--examora-lavender);
+  color: var(--examora-black);
 }
 .examora-success-travel h2 {
   margin: 3px 0 0;
@@ -1350,7 +1350,7 @@
   font-weight: var(--examora-weight-heavy);
 }
 .examora-success-travel__time {
-  color: var(--examora-brown);
+  color: var(--examora-black);
   font-size: 30px;
   font-weight: var(--examora-weight-heavy);
   letter-spacing: -.04em;
@@ -1363,7 +1363,7 @@
 .examora-success-travel > p strong { color: var(--examora-ink); }
 .examora-success-travel .examora-success-travel__countdown {
   margin: -2px 0 0;
-  color: var(--examora-orange);
+  color: var(--examora-ink);
   font-variant-numeric: tabular-nums;
   font-weight: var(--examora-weight-heavy);
 }
@@ -1373,7 +1373,7 @@
   line-height: 1.5;
 }
 .examora-success-travel--unavailable {
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 .examora-success-milestones {
   display: grid;
@@ -1381,7 +1381,7 @@
   padding: 17px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: var(--examora-radius-card);
-  background: var(--examora-paper);
+  background: var(--examora-white);
 }
 .examora-success-milestones h2 {
   margin: 0;
@@ -1462,7 +1462,7 @@
     min-width: 180px;
     align-items: center;
     gap: 10px;
-    color: var(--examora-brown);
+    color: var(--examora-black);
     font-size: 17px;
     font-weight: var(--examora-weight-heavy);
     text-decoration: none;

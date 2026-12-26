@@ -1,8 +1,16 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
-import { useNavigate } from "react-router-dom";
-import { Button, ProgressIndicator } from "../components/design/DesignSystem";
-import { EntryIllustration } from "../components/EntryIllustration";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
+  locationGranted,
+  markPermissionsFlow,
+  notificationGranted,
+  pendingPermissionSteps,
+  returnPathFromState,
+} from "../utils/entryFlow";
+import { Button } from "../components/design/DesignSystem";
+import clayBell from "../assets/brand/clay-bell.webp";
+import clayMap from "../assets/brand/clay-map.webp";
 import { useAuth } from "../contexts/AuthContext";
 import {
   registerPushToken,
@@ -15,38 +23,52 @@ const STORED_LOCATION_PERMISSION_KEY = "examora_location_permission";
 
 const steps = [
   {
-    image: "ill-bell" as const,
-    imageAlt: "Friendly reminder bell",
-    heading: "A nudge at the right moment",
+    image: clayBell,
+    imageClass: "examora-clay examora-clay--bell",
+    heading: <>A nudge at the <strong>right moment</strong></>,
     body: "Allow notifications and Examora will remind you about deadlines, when it's time to leave, and your document checklist the night before.",
     allowLabel: "Allow notifications",
     note: "No pressure — your exam plan still works if you skip.",
-    tint: "amber",
   },
   {
-    image: "ill-pin" as const,
-    imageAlt: "Location pin marking the exam centre on a dotted route",
-    heading: "Know when to leave",
+    image: clayMap,
+    imageClass: "examora-clay examora-clay--map",
+    heading: <>Know when to <strong>leave</strong></>,
     body: "With your location, Examora estimates travel time to your exam centre and recommends a departure time with room to spare.",
     allowLabel: "Allow location",
     note: "Without it, plans still work — you'll just set your own leaving time.",
-    tint: "peach",
   },
 ];
 
 export default function Permissions() {
-  const [index, setIndex] = useState(0);
+  // Only steps not already granted/decided are asked, once. Landing here
+  // with nothing pending (already completed or dismissed) goes straight on.
+  const [pendingSteps] = useState(pendingPermissionSteps);
+  const [position, setPosition] = useState(0);
   const [requesting, setRequesting] = useState(false);
   const requestId = useRef(0);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth() as { user: User | null };
+  const returnTo = returnPathFromState(location.state);
+  const index = pendingSteps[Math.min(position, pendingSteps.length - 1)] ?? 0;
   const step = steps[index];
 
+  useEffect(() => {
+    if (pendingSteps.length === 0) {
+      markPermissionsFlow(user?.uid, "completed");
+      navigate(returnTo, { replace: true });
+    }
+    // Run once on mount; user/returnTo are read for the redirect only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const advance = () => {
-    if (index === steps.length - 1) {
-      navigate("/home");
+    if (position >= pendingSteps.length - 1) {
+      markPermissionsFlow(user?.uid, "completed");
+      navigate(returnTo, { replace: true });
     } else {
-      setIndex((current) => current + 1);
+      setPosition((current) => current + 1);
     }
   };
 
@@ -58,7 +80,8 @@ export default function Permissions() {
           `${position.coords.latitude},${position.coords.longitude}`,
         );
         localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, "granted");
-      } else {
+      } else if (!locationGranted()) {
+        // Never downgrade an already-granted location on a later skip/deny.
         localStorage.removeItem(STORED_ORIGIN_KEY);
         localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, "denied");
       }
@@ -99,7 +122,7 @@ export default function Permissions() {
   };
 
   const handleAllow = async () => {
-    if (index === steps.length - 1) {
+    if (index === 1) {
       requestLocation();
       return;
     }
@@ -112,12 +135,12 @@ export default function Permissions() {
         granted = await Notification.requestPermission() === "granted";
       }
       if (granted && user) await registerPushToken(user);
-      if (currentRequestId === requestId.current) {
+      if (currentRequestId === requestId.current && (granted || !notificationGranted())) {
         saveNotificationConsent(granted);
       }
     } catch (error) {
       console.warn("Notification permission could not be requested:", error);
-      if (currentRequestId === requestId.current) {
+      if (currentRequestId === requestId.current && !notificationGranted()) {
         saveNotificationConsent(false);
       }
     } finally {
@@ -131,8 +154,10 @@ export default function Permissions() {
   const handleMaybeLater = () => {
     requestId.current += 1;
     setRequesting(false);
+    // Dismissing is persisted, so this flow is not shown again.
+    markPermissionsFlow(user?.uid, "dismissed");
     if (index === 0) {
-      saveNotificationConsent(false);
+      if (!notificationGranted()) saveNotificationConsent(false);
     } else {
       saveLocationResult();
     }
@@ -145,21 +170,11 @@ export default function Permissions() {
         className="examora-entry-screen examora-permissions"
         aria-label="Permission preferences"
       >
-        <ProgressIndicator
-          currentStep={index + 1}
-          totalSteps={steps.length}
-          label="Permission setup"
-        />
+        <p className="examora-permissions__step" aria-label={`Step ${position + 1} of ${pendingSteps.length}`}>
+          {position + 1} of {pendingSteps.length}
+        </p>
 
-        <div
-          className={`examora-permissions__illustration-panel examora-permissions__illustration-panel--${step.tint}`}
-        >
-          <EntryIllustration
-            className="examora-permissions__illustration"
-            name={step.image}
-            label={step.imageAlt}
-          />
-        </div>
+        <img className={step.imageClass} src={step.image} alt="" aria-hidden="true" />
 
         <div className="examora-permissions__copy">
           <h1 className="examora-permissions__heading">{step.heading}</h1>

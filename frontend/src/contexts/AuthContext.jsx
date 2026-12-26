@@ -17,6 +17,7 @@ import {
 	registerPushToken,
 	unregisterPushToken,
 } from '../services/messaging';
+import { clearUserCaches, syncCacheOwner } from '../services/userCache';
 
 const AuthContext = createContext(null);
 
@@ -24,8 +25,12 @@ export function AuthProvider({ children }) {
 	const [user, setUser] = useState(null);
 	const [loading, setLoading] = useState(true);
 
+
 	useEffect(() => {
 		const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+			// Clear the previous account's on-device caches first if the
+			// signed-in account changed without an explicit logout.
+			if (currentUser) syncCacheOwner(currentUser.uid);
 			setUser(currentUser);
 			setLoading(false);
 			if (currentUser && hasNotificationConsent()) {
@@ -53,14 +58,25 @@ export function AuthProvider({ children }) {
 				return credential;
 			},
 			logout: async () => {
-				await unregisterPushToken(user);
-				return signOut(auth);
+				try {
+					await unregisterPushToken(user);
+					await signOut(auth);
+				} finally {
+					// Origin, location permission, centre/route caches,
+					// avatar cache and notification consent must not
+					// leak to the next account on this device.
+					clearUserCaches();
+				}
 			},
 		}),
 		[user, loading]
 	);
 
-	return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+	return (
+		<AuthContext.Provider value={value}>
+			{children}
+		</AuthContext.Provider>
+	);
 }
 
 export function useAuth() {

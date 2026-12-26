@@ -1,100 +1,153 @@
-import { ArrowRight } from "lucide-react";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Button, Pagination } from "../components/design/DesignSystem";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 import {
-  EntryIllustration,
-  type EntryIllustrationName,
-} from "../components/EntryIllustration";
+  hasSeenOnboarding,
+  markOnboardingSeen,
+  returnPathFromState,
+} from "../utils/entryFlow";
+import onboarding1 from "../assets/onboarding/onboarding-1.webp";
+import onboarding2 from "../assets/onboarding/onboarding-2.webp";
+import onboarding3 from "../assets/onboarding/onboarding-3.webp";
 import "./Onboarding.css";
 
 const slides: {
-  heading: string;
+  headingLead: string;
+  headingBold: string;
+  headingTail?: string;
   body: string;
-  image: EntryIllustrationName;
+  image: string;
   imageAlt: string;
-  tint: "amber" | "peach" | "orange";
   buttonLabel: string;
 }[] = [
   {
-    heading: "Find the details that matter.",
+    headingLead: "Find the ",
+    headingBold: "details",
+    headingTail: " that matter.",
     body: "Reporting time, gate rules and required documents — organised straight from your admit card.",
-    image: "ill-folder",
-    imageAlt: "Smiling admit card in a folder with a clock, pin and checklist",
-    tint: "amber",
-    buttonLabel: "Continue",
+    image: onboarding1,
+    imageAlt: "A student reading their admit card at a desk",
+    buttonLabel: "Next",
   },
   {
-    heading: "Your exam day, mapped out.",
+    headingLead: "Your ",
+    headingBold: "exam day",
+    headingTail: ", mapped out.",
     body: "One clear plan for when to leave, where to go and when to arrive.",
-    image: "ill-bag",
-    imageAlt: "Exam-day bag packed with pencils, a water bottle and a checklist",
-    tint: "peach",
-    buttonLabel: "Continue",
+    image: onboarding2,
+    imageAlt: "A student walking towards the exam centre at sunrise",
+    buttonLabel: "Next",
   },
   {
-    heading: "Nothing important left behind.",
+    headingLead: "Nothing important ",
+    headingBold: "left behind.",
     body: "A simple checklist and timely reminders for the things you need.",
-    image: "ill-checklist",
-    imageAlt: "Checklist clipboard with a calendar and pencil cup",
-    tint: "orange",
-    buttonLabel: "Get started",
+    image: onboarding3,
+    imageAlt: "A student packing their exam bag with a checklist",
+    buttonLabel: "Get Started",
   },
 ];
 
 export default function Onboarding() {
   const [index, setIndex] = useState(0);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, loading } = useAuth() as { user: unknown; loading: boolean };
   const slide = slides[index];
+  const returnTo = returnPathFromState(location.state);
+  // Captured once on mount: finishing onboarding marks it seen, and that
+  // must not trigger the already-seen redirect below mid-navigation.
+  const [seenOnMount] = useState(hasSeenOnboarding);
+
+  useEffect(() => {
+    if (loading) return;
+    if (user) {
+      // Signed-in cold start goes straight home, never through here.
+      markOnboardingSeen();
+      navigate("/home", { replace: true });
+    } else if (seenOnMount) {
+      navigate("/login", { replace: true, state: { from: returnTo } });
+    }
+  }, [loading, user, seenOnMount, navigate, returnTo]);
+
+  const finish = () => {
+    markOnboardingSeen();
+    navigate("/login", { replace: true, state: { from: returnTo } });
+  };
 
   const continueFrom = () => {
     if (index === slides.length - 1) {
-      navigate("/login");
+      finish();
       return;
     }
     setIndex((current) => current + 1);
   };
 
+  if (loading || user || seenOnMount) return null;
+
   return (
-    <main className="examora-entry-page">
+    <main className="examora-onboarding-photo">
       <section
-        className="examora-entry-screen examora-onboarding"
+        className="examora-onboarding-photo__screen"
         aria-label="Examora onboarding"
       >
+        <div className="examora-onboarding-photo__media" key={slide.image}>
+          <img
+            className="examora-onboarding-photo__image"
+            src={slide.image}
+            alt={slide.imageAlt}
+          />
+          <div className="examora-onboarding-photo__fade" aria-hidden="true" />
+        </div>
+
+        <div
+          className="examora-onboarding-photo__progress"
+          role="progressbar"
+          aria-label={`Onboarding slide ${index + 1} of ${slides.length}`}
+          aria-valuemin={1}
+          aria-valuemax={slides.length}
+          aria-valuenow={index + 1}
+        >
+          {slides.map((item, itemIndex) => (
+            <button
+              key={item.headingBold}
+              type="button"
+              className={
+                itemIndex <= index
+                  ? "examora-onboarding-photo__segment examora-onboarding-photo__segment--active"
+                  : "examora-onboarding-photo__segment"
+              }
+              aria-label={`Go to slide ${itemIndex + 1}`}
+              onClick={() => setIndex(itemIndex)}
+            />
+          ))}
+        </div>
+
         <button
-          className="examora-onboarding__skip"
-          onClick={() => navigate("/login")}
+          className="examora-onboarding-photo__skip"
+          onClick={finish}
           type="button"
         >
           Skip
         </button>
 
-        <div className="examora-onboarding__copy" key={slide.heading}>
-          <h1 className="examora-onboarding__heading">{slide.heading}</h1>
-          <p className="examora-onboarding__description">{slide.body}</p>
+        <div className="examora-onboarding-photo__copy" key={slide.headingBold}>
+          <h1 className="examora-onboarding-photo__heading">
+            {slide.headingLead}
+            <strong>{slide.headingBold}</strong>
+            {slide.headingTail}
+          </h1>
+          <p className="examora-onboarding-photo__description">{slide.body}</p>
         </div>
 
-        <div
-          className={`examora-onboarding__illustration-panel examora-onboarding__illustration-panel--${slide.tint}`}
-        >
-          <EntryIllustration
-            className="examora-onboarding__illustration"
-            name={slide.image}
-            label={slide.imageAlt}
-          />
-        </div>
-
-        <footer className="examora-onboarding__footer">
-          <Pagination
-            currentPage={index + 1}
-            totalPages={slides.length}
-            label="Onboarding slides"
-            onChange={(page) => setIndex(page - 1)}
-          />
-          <Button className="examora-onboarding__continue" onClick={continueFrom}>
-            <span>{slide.buttonLabel}</span>
-            <ArrowRight size={18} aria-hidden="true" />
-          </Button>
+        <footer className="examora-onboarding-photo__footer">
+          <button
+            className="examora-onboarding-photo__continue"
+            onClick={continueFrom}
+            type="button"
+          >
+            {slide.buttonLabel}
+          </button>
         </footer>
       </section>
     </main>

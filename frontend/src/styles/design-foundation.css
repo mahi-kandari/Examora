@@ -1,48 +1,46 @@
+/* Examora tokens — white / pastel / black (2026-12-26 redesign) */
 :root {
-  --examora-board: #f1e7d7;
-  --examora-board-ink: #3a2415;
-  --examora-board-muted: #7a6350;
-  --examora-paper: #fffdf8;
-  --examora-cream: #fbf4e6;
-  --examora-cream-deep: #f6ecd9;
-  --examora-ink: #38220f;
-  --examora-ink-secondary: #6d5540;
-  --examora-ink-muted: #97806a;
-  --examora-line: #e8dbc4;
-  --examora-line-subtle: #efe4d0;
-  --examora-brown: #3a2113;
-  --examora-brown-secondary: #54331c;
-  --examora-amber: #e39a2d;
-  --examora-amber-tint: #fbeecb;
-  --examora-peach: #f6c48f;
-  --examora-peach-tint: #fbe7d2;
-  --examora-orange: #dd6526;
-  --examora-orange-tint: #fbe3d3;
-  --examora-sage: #5c7a52;
-  --examora-sage-tint: #e6edda;
-  --examora-red: #b23a28;
-  --examora-red-tint: #f9e2dc;
-  --examora-on-primary: #fdf6e9;
-  --examora-upcoming-ink: #8a5a10;
-  --examora-flag-ink: #96650f;
-  --examora-warning-ink: #6e4c0e;
-  --examora-error-ink: #7e2a1c;
-  --examora-field-error-background: #fffaf8;
-  --examora-pagination-dot: #d9c6a4;
-  --examora-toggle-off: #ddcdb0;
+  --examora-white: #ffffff;
+  --examora-ink: #111114;
+  --examora-ink-secondary: #55555c;
+  --examora-ink-muted: #8b8b93;
+  --examora-line: #e3e3e8;
+  --examora-line-subtle: #ececf0;
+  --examora-black: #111114;
+  --examora-black-hover: #26262b;
+  --examora-grey-pill: #f3f3f5;
+  --examora-lavender: #e9e9fb;
+  --examora-lavender-deep: #a5a6f6;
+  --examora-pink: #fbe3ee;
+  --examora-pink-deep: #f4b8d0;
+  --examora-blue: #e2ecf3;
+  --examora-blue-deep: #b9cdd9;
+  --examora-mint: #e0f0e6;
+  --examora-peach-soft: #fdeadd;
+  --examora-green: #3f7a57;
+  --examora-red: #c93a2e;
+  --examora-red-tint: #fbe7e4;
+  --examora-on-primary: #ffffff;
+  --examora-upcoming-ink: #111114;
+  --examora-flag-ink: #111114;
+  --examora-warning-ink: #111114;
+  --examora-error-ink: #c93a2e;
+  --examora-field-error-background: #fbe7e4;
+  --examora-pagination-dot: #dcdce2;
+  --examora-toggle-off: #e3e3e8;
 
   --examora-font-family: "Plus Jakarta Sans", -apple-system, "Segoe UI", sans-serif;
-  --examora-font-display: 27px;
-  --examora-font-title: 20px;
-  --examora-font-section: 16.5px;
-  --examora-font-body: 15px;
+  --examora-font-display: 36px;
+  --examora-font-title: 24px;
+  --examora-font-section: 19px;
+  --examora-font-body: 15.5px;
   --examora-font-caption: 13px;
   --examora-font-small: 12.5px;
   --examora-weight-regular: 400;
-  --examora-weight-medium: 600;
+  --examora-weight-medium: 500;
   --examora-weight-bold: 700;
-  --examora-weight-heavy: 800;
-  --examora-leading-display: 1.22;
+  --examora-weight-heavy: 700;
+  --examora-leading-display: 1.12;
   --examora-leading-body: 1.58;
 
   --examora-space-base: 4px;
@@ -51,20 +49,20 @@
   --examora-space-section: 26px;
   --examora-space-large: 40px;
   --examora-screen-gutter: 22px;
-  --examora-card-padding: 18px;
+  --examora-card-padding: 24px;
 
-  --examora-radius-card: 20px;
-  --examora-radius-button: 16px;
-  --examora-radius-field: 14px;
-  --examora-radius-small: 13px;
-  --examora-radius-large: 24px;
+  --examora-radius-card: 28px;
+  --examora-radius-button: 999px;
+  --examora-radius-field: 18px;
+  --examora-radius-small: 16px;
+  --examora-radius-large: 32px;
   --examora-radius-pill: 999px;
 
-  --examora-shadow-card: 0 18px 40px rgba(74, 45, 18, .13), 0 2px 8px rgba(74, 45, 18, .08);
-  --examora-shadow-selected: 0 1px 5px rgba(74, 45, 18, .14);
-  --examora-shadow-avatar: 0 2px 8px rgba(74, 45, 18, .15);
-  --examora-shadow-dialog: 0 12px 28px rgba(56, 34, 15, .3);
-  --examora-shadow-toggle: 0 1px 4px rgba(0, 0, 0, .2);
+  --examora-shadow-card: none;
+  --examora-shadow-selected: none;
+  --examora-shadow-avatar: none;
+  --examora-shadow-dialog: 0 24px 60px rgba(17, 17, 20, .16);
+  --examora-shadow-toggle: none;
 }
 
 .examora-button {
@@ -96,7 +94,7 @@
 .examora-toggle:focus-visible,
 .examora-bottom-nav__link:focus-visible,
 .examora-exam-card__delete:focus-visible {
-  outline: 2px solid var(--examora-amber);
+  outline: 2px solid var(--examora-ink);
   outline-offset: 3px;
 }
 
@@ -107,22 +105,22 @@
 
 .examora-button--primary {
   width: 100%;
-  background: var(--examora-brown);
+  background: var(--examora-black);
   color: var(--examora-on-primary);
 }
 
 .examora-button--primary:hover:not(:disabled) {
-  background: var(--examora-brown-secondary);
+  background: var(--examora-black-hover);
 }
 
 .examora-button--secondary {
   width: 100%;
-  background: var(--examora-cream-deep);
+  background: var(--examora-grey-pill);
   color: var(--examora-ink);
 }
 
 .examora-button--secondary:hover:not(:disabled) {
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 
 .examora-button--ghost {
@@ -131,12 +129,12 @@
 }
 
 .examora-button--ghost:hover:not(:disabled) {
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 
 .examora-button--danger {
   background: var(--examora-red);
-  color: var(--examora-paper);
+  color: var(--examora-white);
 }
 
 .examora-button__spinner,
@@ -183,15 +181,15 @@
   border: 1.5px solid var(--examora-line);
   border-radius: var(--examora-radius-field);
   outline: none;
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font: inherit;
   font-size: var(--examora-font-body);
 }
 
 .examora-field__input:focus {
-  border-color: var(--examora-amber);
-  box-shadow: 0 0 0 3px var(--examora-amber-tint);
+  border-color: var(--examora-ink);
+  box-shadow: 0 0 0 3px var(--examora-lavender);
 }
 
 .examora-field__input[aria-invalid="true"] {
@@ -245,7 +243,7 @@
   gap: 4px;
   padding: 4px;
   border-radius: var(--examora-radius-field);
-  background: var(--examora-cream-deep);
+  background: var(--examora-grey-pill);
   font-family: var(--examora-font-family);
 }
 
@@ -265,7 +263,7 @@
 }
 
 .examora-segmented__option[aria-checked="true"] {
-  background: var(--examora-paper);
+  background: var(--examora-white);
   box-shadow: var(--examora-shadow-selected);
   color: var(--examora-ink);
 }
@@ -285,14 +283,14 @@
 
 .examora-status--upcoming,
 .examora-status--tight {
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
   color: var(--examora-upcoming-ink);
 }
 
 .examora-status--completed,
 .examora-status--safe {
-  background: var(--examora-sage-tint);
-  color: var(--examora-sage);
+  background: var(--examora-mint);
+  color: var(--examora-green);
 }
 
 .examora-status--late {
@@ -308,7 +306,7 @@
   padding: 15px 16px;
   border: 1px solid var(--examora-line-subtle);
   border-radius: 18px;
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-family: var(--examora-font-family);
 }
@@ -346,7 +344,7 @@
   justify-items: center;
   border: 1px solid var(--examora-line);
   border-radius: var(--examora-radius-field);
-  background: var(--examora-cream);
+  background: var(--examora-white);
 }
 
 .examora-exam-card__date strong {
@@ -433,7 +431,7 @@
   justify-content: center;
   border-top: 1px solid var(--examora-line-subtle);
   padding: 8px 18px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: var(--examora-paper);
+  background: var(--examora-white);
   font-family: var(--examora-font-family);
 }
 
@@ -467,7 +465,7 @@
 }
 
 .examora-bottom-nav__link[aria-current="page"] {
-  color: var(--examora-brown);
+  color: var(--examora-black);
 }
 
 .examora-bottom-nav__icon {
@@ -479,7 +477,7 @@
 }
 
 .examora-bottom-nav__link[aria-current="page"] .examora-bottom-nav__icon {
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
 }
 
 .examora-progress {
@@ -497,13 +495,13 @@
   height: 8px;
   overflow: hidden;
   border-radius: var(--examora-radius-pill);
-  background: var(--examora-cream-deep);
+  background: var(--examora-grey-pill);
 }
 
 .examora-progress__value {
   height: 100%;
   border-radius: inherit;
-  background: var(--examora-amber);
+  background: var(--examora-ink);
   transition: width .5s ease;
 }
 
@@ -539,7 +537,7 @@
 
 .examora-pagination__dot[aria-current="step"] {
   width: 24px;
-  background: var(--examora-brown);
+  background: var(--examora-black);
 }
 
 .examora-toggle-row {
@@ -588,14 +586,14 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--examora-paper);
+  background: var(--examora-white);
   box-shadow: var(--examora-shadow-toggle);
   content: "";
   transition: transform .2s ease;
 }
 
 .examora-toggle[aria-checked="true"] {
-  background: var(--examora-brown);
+  background: var(--examora-black);
 }
 
 .examora-toggle[aria-checked="true"]::after {
@@ -642,17 +640,17 @@
   place-items: center;
   margin-top: 1px;
   border-radius: 8px;
-  background: var(--examora-sage-tint);
-  color: var(--examora-sage);
+  background: var(--examora-mint);
+  color: var(--examora-green);
 }
 
 .examora-checklist__mark--pending {
-  background: var(--examora-cream);
+  background: var(--examora-white);
   color: var(--examora-ink-muted);
 }
 
 .examora-checklist__mark--warning {
-  background: var(--examora-amber-tint);
+  background: var(--examora-lavender);
   color: var(--examora-flag-ink);
 }
 
@@ -733,7 +731,7 @@
 .examora-loading__spinner {
   width: 22px;
   height: 22px;
-  color: var(--examora-brown);
+  color: var(--examora-black);
   opacity: .35;
 }
 
@@ -750,7 +748,7 @@
   padding: 24px 22px;
   border: 0;
   border-radius: var(--examora-radius-large);
-  background: var(--examora-paper);
+  background: var(--examora-white);
   color: var(--examora-ink);
   font-family: var(--examora-font-family);
 }

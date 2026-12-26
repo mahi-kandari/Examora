@@ -1,12 +1,14 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
-import { Clock3, FileText, MapPin, QrCode } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, Car, FileText, MapPin, Plane, QrCode } from "lucide-react";
+import clayBell from "../assets/brand/clay-bell.webp";
+import clayCalendar from "../assets/brand/clay-calendar.webp";
 import type { User } from "firebase/auth";
 import { useAuth } from "../contexts/AuthContext";
 import Screen from "../components/Screen";
+import UserAvatar from "../components/UserAvatar";
 import {
   Button,
-  ConfirmationDialog,
   EmptyState,
   ErrorState,
   ExamCard,
@@ -14,6 +16,7 @@ import {
 } from "../components/design/DesignSystem";
 import { useCountdown } from "../hooks/useCountdown";
 import { useUserExams, type ExamDocument } from "../hooks/useUserExams";
+import { useUserNotifications } from "../hooks/useUserNotifications";
 import {
   daysUntilExam,
   formatExamDate,
@@ -21,6 +24,9 @@ import {
   isExamCompleted,
   parseExamDate,
 } from "../utils/examPresentation";
+import { useTravelAssessment } from "../utils/travelDistance";
+import { computeRouteDeparture, useRoutePlan } from "../utils/routePlan";
+import { formatMinutesToTime, parseTimeToMinutes } from "../utils/examSchedule";
 
 function getDateGroup(value?: string | null): string {
   const days = daysUntilExam(value);
@@ -48,19 +54,21 @@ function QuickAction({
   label,
   description,
   icon,
+  tone,
   onClick,
   disabled = false,
 }: {
   label: string;
   description: string;
   icon: ReactNode;
+  tone: "mint" | "peach";
   onClick: () => void;
   disabled?: boolean;
 }) {
   return (
     <Button
       variant="secondary"
-      className="examora-home-action"
+      className={`examora-home-action examora-home-action--${tone}`}
       onClick={onClick}
       disabled={disabled}
     >
@@ -71,7 +79,17 @@ function QuickAction({
   );
 }
 
-function HomeHeader({ firstName, initials }: { firstName: string; initials: string }) {
+function HomeHeader({
+  user,
+  firstName,
+  initials,
+  unreadCount,
+}: {
+  user: User | null;
+  firstName: string;
+  initials: string;
+  unreadCount: number;
+}) {
   const date = new Date().toLocaleDateString("en-IN", {
     weekday: "long",
     day: "numeric",
@@ -82,10 +100,22 @@ function HomeHeader({ firstName, initials }: { firstName: string; initials: stri
     <header className="examora-home-header">
       <div>
         <p className="examora-eyebrow">{date}</p>
-        <h1>Hi, {firstName}</h1>
+        <h1>Hi, <strong>{firstName}</strong></h1>
       </div>
-      <div className="examora-avatar" aria-label={`Profile for ${firstName}`}>
-        {initials}
+      <div className="examora-home-header__actions">
+        <Link
+          to="/notifications"
+          className="examora-notification-bell"
+          aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+        >
+          <Bell size={20} aria-hidden="true" />
+          {unreadCount > 0 && <span className="examora-notification-bell__dot" aria-hidden="true" />}
+        </Link>
+        <UserAvatar
+          user={user}
+          initials={initials}
+          label={`Profile for ${firstName}`}
+        />
       </div>
     </header>
   );
@@ -107,12 +137,14 @@ function UploadActions({
         <QuickAction
           label="Scan Admit Card"
           description={hasUpcoming ? "Add another exam" : "Photo or PDF of one exam"}
+          tone="mint"
           icon={<QrCode size={22} />}
           onClick={onAdmitCard}
         />
         <QuickAction
-          label="Upload Date Sheet"
+          label="Add Date Sheet"
           description={hasUpcoming ? "Import a full schedule" : "Every exam in one go"}
+          tone="peach"
           icon={<FileText size={22} />}
           onClick={onDateSheet}
         />
@@ -121,14 +153,18 @@ function UploadActions({
   );
 }
 
+const EXAM_TONES = ["blue", "mint", "peach", "lavender", "pink"] as const;
+
 function ExamListCard({
   exam,
   onOpen,
   completed = false,
+  index = 0,
 }: {
   exam: ExamDocument;
   onOpen: () => void;
   completed?: boolean;
+  index?: number;
 }) {
   const date = formatExamDate(exam.exam_date, { day: "numeric", month: "short" });
   const dateParts = date.split(" ");
@@ -143,6 +179,7 @@ function ExamListCard({
       detail={exam.reporting_time ? `Report ${exam.reporting_time}` : undefined}
       status={completed ? "completed" : "upcoming"}
       statusLabel={completed ? "Completed" : "Upcoming"}
+      tone={EXAM_TONES[index % EXAM_TONES.length]}
       onOpen={onOpen}
     />
   );
@@ -153,7 +190,8 @@ const Home: React.FC = () => {
   const user = auth.user;
   const navigate = useNavigate();
   const { exams, loading, error, retry } = useUserExams(user?.uid);
-  const [dateSheetInfoOpen, setDateSheetInfoOpen] = useState(false);
+  const { notifications } = useUserNotifications(user?.uid);
+  const unreadNotifications = notifications.filter((item) => !item.read).length;
 
   const userName = user?.displayName || user?.email || "there";
   const firstName = userName.split(/\s+/)[0];
@@ -182,9 +220,39 @@ const Home: React.FC = () => {
   const needsDate = exams.filter((exam) => !parseExamDate(exam.exam_date));
   const nextExam = upcoming[0];
   const daysToNext = daysUntilExam(nextExam?.exam_date) ?? 0;
+  const nextTravel = useTravelAssessment(nextExam);
+  const nextIsLongDistance = nextTravel.status === "long-distance";
+  const nextIsChecking = nextTravel.status === "checking";
+  const reportingTime = nextExam?.reporting_time || null;
+  // A same-day leave time is only meaningful once distance is settled
+  // and the centre is actually reachable that morning.
+  const nextCachedRoute = useRoutePlan(
+    nextExam?.id,
+    nextTravel.origin,
+    nextTravel.destination
+  );
+  const nextRoutePlan = nextIsLongDistance
+    ? null
+    : computeRouteDeparture(
+        parseTimeToMinutes(reportingTime),
+        nextCachedRoute?.minutes
+      );
+  // Prefer the leaving time derived from the real route (cached by
+  // the route map) over the saved estimate.
+  const leaveTime = nextRoutePlan
+    ? formatMinutesToTime(nextRoutePlan.departureMinutes)
+    : !nextIsLongDistance && !nextIsChecking
+      ? nextExam?.safe_departure_time || null
+      : null;
+  const countdownTargetTime = reportingTime || leaveTime || undefined;
+  const countdownLabel = reportingTime
+    ? `Time until reporting · ${reportingTime}`
+    : leaveTime
+      ? `Time until you leave · ${leaveTime}`
+      : "Time until reporting";
   const countdown = useCountdown(
     nextExam?.exam_date || undefined,
-    nextExam?.safe_departure_time || nextExam?.reporting_time || undefined
+    countdownTargetTime
   );
   const countdownParts = countdown.match(/^(\d+):(\d{2}):(\d{2})$/);
   const countdownHours = countdownParts ? Number(countdownParts[1]) : null;
@@ -218,7 +286,7 @@ const Home: React.FC = () => {
           message="Check your connection, then try again. Your saved exam details haven't been changed."
           onRetry={retry}
           retryLabel="Try again"
-          illustration={<img src="/design-assets/illustrations/cloud.svg" alt="" />}
+          illustration={<img className="examora-clay examora-clay--empty" src={clayBell} alt="" aria-hidden="true" />}
         />
       </Screen>
     );
@@ -226,7 +294,7 @@ const Home: React.FC = () => {
 
   return (
     <Screen withNav>
-      <HomeHeader firstName={firstName} initials={initials} />
+      <HomeHeader user={user} firstName={firstName} initials={initials} unreadCount={unreadNotifications} />
 
       {exams.length === 0 ? (
         <div className="examora-home-layout">
@@ -234,11 +302,11 @@ const Home: React.FC = () => {
             className="examora-home-empty examora-home-empty--first"
             title="Let's plan your first exam day."
             message="Add an admit card and Examora pulls out the reporting time, centre and documents — then builds your leaving-time plan."
-            illustration={<img src="/design-assets/illustrations/folder.svg" alt="" />}
+            illustration={<img className="examora-clay examora-clay--empty" src={clayCalendar} alt="" aria-hidden="true" />}
           />
           <UploadActions
             onAdmitCard={() => navigate("/upload")}
-            onDateSheet={() => setDateSheetInfoOpen(true)}
+            onDateSheet={() => navigate("/date-sheet")}
           />
           <p className="examora-home-note">Takes about a minute. You review everything before a plan is made.</p>
         </div>
@@ -246,64 +314,58 @@ const Home: React.FC = () => {
         <div className="examora-home-layout">
           <div className="examora-home-primary">
             <section
-              className="examora-countdown-panel"
+              className="examora-countdown-panel examora-home-hero"
+              aria-labelledby="next-exam-heading"
               aria-label={daysToNext === 0 ? "Your next exam is today" : `${daysToNext} days until your next exam`}
             >
-              <div className="examora-countdown-card__top">
-                <div className="examora-countdown-ring" aria-hidden="true">
-                <svg viewBox="0 0 92 92">
-                  <circle className="examora-countdown-ring__track" cx="46" cy="46" r="40" />
-                  <circle
-                    className="examora-countdown-ring__value"
-                    cx="46"
-                    cy="46"
-                    r="40"
-                    strokeDasharray="251"
-                    strokeDashoffset={251 * (1 - Math.max(.08, Math.min(1, daysToNext / 30)))}
-                  />
-                </svg>
-                  <span><strong>{daysToNext}</strong><small>days</small></span>
-                </div>
-                <div className="examora-countdown-copy">
-                  <h2>{nextExam.exam_title || "Your upcoming exam"}</h2>
-                  <p>
-                    {nextExam.safe_departure_time
-                      ? <>Leave by <strong>{nextExam.safe_departure_time}</strong> · {formatExamDate(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}</>
-                      : <>Report by <strong>{nextExam.reporting_time || "time not set"}</strong> · {formatExamDate(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}</>}
-                  </p>
-                </div>
+              <div className="examora-home-hero__top">
+                <p className="examora-eyebrow examora-countdown-copy__eyebrow">Next exam</p>
+                <span className="examora-date-tag">
+                  {formatExamDate(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}
+                </span>
               </div>
-              <div
-                className="examora-countdown-units"
-                aria-label={countdownParts
-                  ? `Time until departure: ${countdownUnits[0]} days, ${countdownUnits[1]} hours, ${countdownUnits[2]} minutes`
-                  : "Departure countdown unavailable"}
-              >
-                {countdownUnits.map((value, index) => (
-                  <div key={index}>
-                    <b>{value}</b>
-                    <span>{["Days", "Hours", "Mins", "Secs"][index]}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="examora-featured-exam" aria-labelledby="next-exam-heading">
-              <div className="examora-featured-exam__top">
-                <p className="examora-eyebrow">UP NEXT</p>
-                <span className="examora-date-tag">{formatExamDate(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}</span>
-              </div>
-              <h2 id="next-exam-heading">{nextExam.exam_title || "Upcoming exam"}</h2>
-              <p className="examora-featured-exam__detail">
-                <MapPin size={16} aria-hidden="true" />
-                <span>{getExamCentre(nextExam)}</span>
-              </p>
-              {nextExam.reporting_time && (
-                <p className="examora-featured-exam__detail">
-                  <Clock3 size={16} aria-hidden="true" />
-                  <span>Reporting at {nextExam.reporting_time}</span>
+              <div className="examora-countdown-copy examora-home-hero__copy">
+                <h2 id="next-exam-heading">{nextExam.exam_title || "Your upcoming exam"}</h2>
+                <p className="examora-home-hero__detail">
+                  <MapPin size={16} aria-hidden="true" />
+                  <span>{getExamCentre(nextExam)}</span>
                 </p>
-              )}
+                {nextIsLongDistance ? (
+                  <p className="examora-home-hero__leave">
+                    <Plane size={17} aria-hidden="true" />
+                    <span>
+                      Travel the day before
+                      {nextTravel.city ? ` · Centre in ${nextTravel.city}` : ""}
+                    </span>
+                  </p>
+                ) : nextIsChecking ? (
+                  <p className="examora-home-hero__leave">
+                    <Car size={17} aria-hidden="true" />
+                    <span>Checking the distance to your centre…</span>
+                  </p>
+                ) : reportingTime && leaveTime ? (
+                  <p className="examora-home-hero__leave">
+                    <Car size={17} aria-hidden="true" />
+                    <span>Leave by <strong>{leaveTime}</strong></span>
+                  </p>
+                ) : null}
+              </div>
+              <div className="examora-home-hero__countdown">
+                <p className="examora-home-hero__countdown-label">{countdownLabel}</p>
+                <div
+                  className="examora-countdown-units"
+                  aria-label={countdownParts
+                    ? `${countdownLabel}: ${countdownUnits[0]} days, ${countdownUnits[1]} hours, ${countdownUnits[2]} minutes`
+                    : "Countdown unavailable"}
+                >
+                  {countdownUnits.map((value, index) => (
+                    <div key={index}>
+                      <b>{value}</b>
+                      <span>{["Days", "Hours", "Mins", "Secs"][index]}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
               <Button onClick={() => navigate(`/exams/${nextExam.id}`)}>
                 View exam plan
               </Button>
@@ -313,7 +375,7 @@ const Home: React.FC = () => {
           <div className="examora-home-secondary">
             <UploadActions
               onAdmitCard={() => navigate("/upload")}
-              onDateSheet={() => setDateSheetInfoOpen(true)}
+              onDateSheet={() => navigate("/date-sheet")}
               hasUpcoming
             />
             {otherUpcoming.length > 0 && (
@@ -326,9 +388,10 @@ const Home: React.FC = () => {
                   <div className="examora-exam-group" key={group}>
                     <h3>{group}</h3>
                     <div className="examora-exam-list">
-                      {groupExams.map((exam) => (
+                      {groupExams.map((exam, index) => (
                         <ExamListCard
                           key={exam.id}
+                          index={index}
                           exam={exam}
                           onOpen={() => navigate(`/exams/${exam.id}`)}
                         />
@@ -345,10 +408,11 @@ const Home: React.FC = () => {
                   <span className="examora-count-pill">{completed.length}</span>
                 </div>
                 <div className="examora-exam-list">
-                  {completed.slice(0, 3).map((exam) => (
+                  {completed.slice(0, 3).map((exam, index) => (
                     <ExamListCard
                       key={exam.id}
                       exam={exam}
+                      index={index + 2}
                       completed
                       onOpen={() => navigate(`/exams/${exam.id}`)}
                     />
@@ -366,13 +430,13 @@ const Home: React.FC = () => {
             message={needsDate.length
               ? "Some saved exams don't have a confirmed date yet. Open a plan to review its details."
               : "No exams on the horizon. When the next date sheet lands, add it here and we'll take it from there."}
-            illustration={<img src="/design-assets/illustrations/calendar.svg" alt="" />}
+            illustration={<img className="examora-clay examora-clay--empty" src={clayCalendar} alt="" aria-hidden="true" />}
           />
           {needsDate.length > 0 && (
             <section className="examora-home-section">
               <h2 className="examora-section-heading">Dates to review</h2>
               <div className="examora-exam-list">
-                {needsDate.map((exam) => (
+                {needsDate.map((exam, index) => (
                   <ExamCard
                     key={exam.id}
                     title={exam.exam_title || "Exam"}
@@ -380,6 +444,7 @@ const Home: React.FC = () => {
                     centre={getExamCentre(exam)}
                     status="upcoming"
                     statusLabel="Needs date"
+                    tone={EXAM_TONES[index % EXAM_TONES.length]}
                     onOpen={() => navigate(`/exams/${exam.id}`)}
                   />
                 ))}
@@ -388,7 +453,7 @@ const Home: React.FC = () => {
           )}
           <UploadActions
             onAdmitCard={() => navigate("/upload")}
-            onDateSheet={() => setDateSheetInfoOpen(true)}
+            onDateSheet={() => navigate("/date-sheet")}
           />
           {completed.length > 0 && (
             <section className="examora-home-section">
@@ -408,15 +473,6 @@ const Home: React.FC = () => {
         </div>
       )}
 
-      <ConfirmationDialog
-        open={dateSheetInfoOpen}
-        title="Date-sheet import isn't available yet"
-        description="The current upload service can read one admit card at a time. You can add exams by scanning their individual admit cards."
-        confirmLabel="Got it"
-        cancelLabel="Close"
-        onCancel={() => setDateSheetInfoOpen(false)}
-        onConfirm={() => setDateSheetInfoOpen(false)}
-      />
     </Screen>
   );
 };

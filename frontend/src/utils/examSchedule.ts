@@ -41,8 +41,14 @@ export function parseTimeToMinutes(value?: string | null): number | null {
   return hour * 60 + minute;
 }
 
+/** All user-facing minutes are whole numbers: round at the source, never render raw floats. */
+export function roundMinutes(value: number): number {
+  return Math.round(value);
+}
+
 export function formatMinutesToTime(totalMinutes: number): string {
-  const normalized = ((totalMinutes % 1440) + 1440) % 1440;
+  const rounded = roundMinutes(totalMinutes);
+  const normalized = ((rounded % 1440) + 1440) % 1440;
   const hour24 = Math.floor(normalized / 60);
   const minute = normalized % 60;
   const meridiem = hour24 >= 12 ? "PM" : "AM";
@@ -51,10 +57,9 @@ export function formatMinutesToTime(totalMinutes: number): string {
 }
 
 export function getGateClosingTime(exam: ExamScheduleSource): string | null {
-  if (parseTimeToMinutes(exam.gate_closing_time) !== null) {
-    return exam.gate_closing_time!.trim();
-  }
-
+  // Admit-card instruction text wins over the stored field: stored
+  // values were sometimes fabricated (reporting + 60) while the card
+  // itself says e.g. "Gate closes at 01:30 PM".
   const instructionText = Array.isArray(exam.extracted_instructions)
     ? exam.extracted_instructions.join(" ")
     : exam.extracted_instructions || "";
@@ -62,7 +67,11 @@ export function getGateClosingTime(exam: ExamScheduleSource): string | null {
   const match = source.match(
     /(?:gate\b[^.\n]{0,50}(?:close|closing|closure)|closing\s+time)[^.\n]{0,40}?(\d{1,2}[.:]\d{2}\s*(?:AM|PM)?)/i
   );
-  return match && parseTimeToMinutes(match[1]) !== null ? match[1].trim() : null;
+  if (match && parseTimeToMinutes(match[1]) !== null) return match[1].trim();
+  if (parseTimeToMinutes(exam.gate_closing_time) !== null) {
+    return exam.gate_closing_time!.trim();
+  }
+  return null;
 }
 
 export function getTrafficPoints(
@@ -73,7 +82,7 @@ export function getTrafficPoints(
     .map(([label, travelMinutes]) => ({
       label,
       departureMinutes: parseTimeToMinutes(label),
-      travelMinutes,
+      travelMinutes: roundMinutes(travelMinutes),
     }))
     .filter((point): point is TrafficPoint =>
       point.departureMinutes !== null
@@ -89,7 +98,7 @@ export function getSavedTravelDuration(exam: ExamScheduleSource): number | null 
     && Number.isFinite(exam.travel_minutes)
     && exam.travel_minutes >= 0
   ) {
-    return exam.travel_minutes;
+    return roundMinutes(exam.travel_minutes);
   }
 
   const departure = parseTimeToMinutes(exam.safe_departure_time);
@@ -113,7 +122,7 @@ export function assessArrival(
     return { level: "unknown", label: "Reporting time unavailable", bufferMinutes: null };
   }
 
-  const bufferMinutes = reportingMinutes - arrivalMinutes;
+  const bufferMinutes = roundMinutes(reportingMinutes - arrivalMinutes);
   if (bufferMinutes < 0) {
     return { level: "late", label: "After reporting time", bufferMinutes };
   }

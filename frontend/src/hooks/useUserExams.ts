@@ -20,6 +20,13 @@ export interface ExamDocument {
   travel_minutes?: number | null;
   traffic_data?: Record<string, number> | null;
   traffic_data_source?: "live" | "estimated" | null;
+  center_lat?: number | null;
+  center_lng?: number | null;
+  lat?: number | null;
+  lng?: number | null;
+  origin?: string | null;
+  long_distance?: boolean | null;
+  distance_km?: number | null;
   raw_ocr_text?: string | null;
   extracted_instructions?: string | string[] | null;
   required_documents?: string[] | null;

@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { User } from "firebase/auth";
 import Screen from "../components/Screen";
+import clayBell from "../assets/brand/clay-bell.webp";
+import clayCalendar from "../assets/brand/clay-calendar.webp";
 import {
   Button,
   ConfirmationDialog,
@@ -127,7 +129,7 @@ const History: React.FC = () => {
           message="Check your connection, then try again. Your saved plans haven't been changed."
           onRetry={retry}
           retryLabel="Try again"
-          illustration={<img src="/design-assets/illustrations/cloud.svg" alt="" />}
+          illustration={<img className="examora-clay examora-clay--empty" src={clayBell} alt="" aria-hidden="true" />}
         />
       </Screen>
     );
@@ -140,7 +142,7 @@ const History: React.FC = () => {
           <p className="examora-eyebrow">YOUR SCHEDULE</p>
           <h1>Your exams</h1>
         </div>
-        <Button variant="secondary" className="examora-header-action" onClick={() => navigate("/upload")}>
+        <Button className="examora-header-action" onClick={() => navigate("/upload")}>
           <span aria-hidden="true">+</span> Add exam
         </Button>
       </header>
@@ -149,7 +151,7 @@ const History: React.FC = () => {
         <EmptyState
           title="No exams yet"
           message="Scan an admit card to add your first exam plan."
-          illustration={<img src="/design-assets/illustrations/folder.svg" alt="" />}
+          illustration={<img className="examora-clay examora-clay--empty" src={clayCalendar} alt="" aria-hidden="true" />}
           action={<Button onClick={() => navigate("/upload")}>Scan an admit card</Button>}
         />
       ) : (

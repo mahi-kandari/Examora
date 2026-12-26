@@ -1,0 +1,14 @@
+# Slim production install for cloud extraction mode
+# (EXTRACTION_MODE=cloud with OCR_SPACE_API_KEY + GROQ_API_KEY).
+# No EasyOCR / Ollama / OpenCV / Tesseract needed on the host;
+# those stay in requirements.txt for local/offline mode.
+fastapi
+uvicorn
+python-multipart
+requests
+python-dotenv
+firebase-admin
+apscheduler
+PyMuPDF
+pillow
+numpy

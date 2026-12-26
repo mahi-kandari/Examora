@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
-import { AlertCircle, ArrowLeft, MapPin } from "lucide-react";
+import { AlertCircle, ArrowLeft, Check, MapPin } from "lucide-react";
 import Screen from "../components/Screen";
+import clayBackpack from "../assets/brand/clay-backpack.webp";
 import {
   Button,
   ErrorState,
@@ -11,6 +12,7 @@ import {
 } from "../components/design/DesignSystem";
 import { auth, db } from "../services/firebase";
 import { confirmExam } from "../services/exam";
+import { normalizeDocuments } from "../utils/documents";
 
 const STORED_ORIGIN_KEY = "examora_user_origin";
 const STORED_LOCATION_PERMISSION_KEY = "examora_location_permission";
@@ -41,7 +43,7 @@ const fieldConfig: FieldConfig[] = [
   { key: "center_name", label: "Centre name", confidenceKey: "center" },
   { key: "center_address", label: "Centre address", confidenceKey: "center" },
   { key: "gate_details", label: "Gate details", confidenceKey: "gate_details" },
-  { key: "required_documents", label: "Required documents", confidenceKey: "required_documents", hint: "Separate items with commas" },
+  { key: "required_documents", label: "Required documents", confidenceKey: "required_documents", hint: "Separate items with commas; write alternatives with or, e.g. Aadhaar Card or Driving License" },
   { key: "instructions", label: "Exam-day instructions", confidenceKey: "extracted_instructions", hint: "Separate instructions with commas" },
 ];
 
@@ -64,7 +66,7 @@ function deriveFieldData(data: Record<string, unknown>): FormValues {
     center_name: asText(data.center_name) || centerName.trim(),
     center_address: asText(data.center_address) || addressParts.join(",").trim(),
     gate_details: asText(data.gate_details),
-    required_documents: asText(data.required_documents),
+    required_documents: normalizeDocuments(data.required_documents).join(", "),
     instructions: asText(data.extracted_instructions || data.instructions),
   };
 }
@@ -94,19 +96,6 @@ function toISODate(display: string): string {
   return match ? `${match[3]}-${match[2]}-${match[1]}` : display;
 }
 
-function isValidDisplayDate(value: string): boolean {
-  const match = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if (!match) return false;
-  const [, dayText, monthText, yearText] = match;
-  const day = Number(dayText);
-  const month = Number(monthText);
-  const year = Number(yearText);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year
-    && date.getMonth() === month - 1
-    && date.getDate() === day;
-}
-
 const Confirm: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -119,6 +108,7 @@ const Confirm: React.FC = () => {
   const [loadError, setLoadError] = useState("");
   const [locationStatus, setLocationStatus] = useState<LocationStatus>("idle");
   const [origin, setOrigin] = useState<string | null>(null);
+  const [usingSavedLocation, setUsingSavedLocation] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
   const loadExam = useCallback(async () => {
@@ -157,6 +147,22 @@ const Confirm: React.FC = () => {
     void loadExam();
   }, [loadExam, reloadKey]);
 
+  // Location granted at Permissions onboarding is reused silently —
+  // never ask again on every Confirm screen.
+  useEffect(() => {
+    try {
+      const savedOrigin = localStorage.getItem(STORED_ORIGIN_KEY);
+      const savedPermission = localStorage.getItem(STORED_LOCATION_PERMISSION_KEY);
+      if (savedOrigin && savedPermission === "granted") {
+        setOrigin(savedOrigin);
+        setLocationStatus("shared");
+        setUsingSavedLocation(true);
+      }
+    } catch (cause) {
+      console.warn("Saved location could not be read:", cause);
+    }
+  }, []);
+
   const handleFieldChange = (key: FieldKey, value: string) => {
     setValues((current) => current ? { ...current, [key]: value } : current);
   };
@@ -174,6 +180,7 @@ const Confirm: React.FC = () => {
         const coordinates = `${position.coords.latitude},${position.coords.longitude}`;
         setOrigin(coordinates);
         setLocationStatus("shared");
+        setUsingSavedLocation(false);
         try {
           localStorage.setItem(STORED_ORIGIN_KEY, coordinates);
           localStorage.setItem(STORED_LOCATION_PERMISSION_KEY, "granted");
@@ -204,11 +211,6 @@ const Confirm: React.FC = () => {
       setError("Your session has ended. Sign in again to save this plan.");
       return;
     }
-    if (values.exam_date && !isValidDisplayDate(values.exam_date)) {
-      setError("Enter the exam date in DD-MM-YYYY format.");
-      return;
-    }
-
     setError("");
     setSubmitting(true);
     try {
@@ -219,11 +221,14 @@ const Confirm: React.FC = () => {
         required_documents: requiredDocuments,
         ...scalarValues
       } = values;
+      // No userId: the backend derives the owner from the ID token.
       const editedFields: Record<string, unknown> = {
-        userId: currentUser.uid,
         ...scalarValues,
-        exam_date: values.exam_date ? toISODate(values.exam_date) : "",
-        required_documents: toList(requiredDocuments),
+        exam_title: values.exam_title.trim(),
+        reporting_time: values.reporting_time.trim(),
+        exam_start_time: values.exam_start_time.trim(),
+        exam_date: toISODate(values.exam_date.trim()),
+        required_documents: normalizeDocuments(toList(requiredDocuments)),
         extracted_instructions: toList(instructions),
         origin: locationStatus === "shared" ? origin : null,
         location_permission: locationStatus === "shared" && origin ? "granted" : "denied",
@@ -252,7 +257,7 @@ const Confirm: React.FC = () => {
         <ErrorState
           title="Exam details aren't available"
           message={loadError || "We couldn't load this exam plan."}
-          illustration={<img src="/design-assets/illustrations/cloud.svg" alt="" />}
+          illustration={<img className="examora-clay examora-clay--empty" src={clayBackpack} alt="" aria-hidden="true" />}
           onRetry={() => setReloadKey((key) => key + 1)}
           retryLabel="Try again"
           secondaryAction={
@@ -265,7 +270,6 @@ const Confirm: React.FC = () => {
     );
   }
 
-  const rawOcrText = typeof exam.raw_ocr_text === "string" ? exam.raw_ocr_text : "";
   const lowConfidenceFields = fieldConfig.filter(({ confidenceKey }) => {
     const confidence = getConfidenceValue(confidenceMap, confidenceKey);
     return confidence !== null && confidence <= 90;
@@ -304,7 +308,10 @@ const Confirm: React.FC = () => {
           const confidence = getConfidenceValue(confidenceMap, confidenceKey);
           const needsReview = confidence !== null && confidence <= 90;
           return (
-            <div className={`examora-confirm-field${needsReview ? " is-low-confidence" : ""}`} key={key}>
+            <div
+              className={`examora-confirm-field${needsReview ? " is-low-confidence" : ""}`}
+              key={key}
+            >
               {needsReview && (
                 <span className="examora-confirm-field__flag">
                   <AlertCircle size={14} aria-hidden="true" />
@@ -325,6 +332,15 @@ const Confirm: React.FC = () => {
         })}
       </section>
 
+      {usingSavedLocation && locationStatus === "shared" ? (
+        <p className="examora-saved-location" role="status">
+          <span className="examora-saved-location__check"><Check size={15} strokeWidth={3} aria-hidden="true" /></span>
+          Using your saved location for the leaving-time plan
+          <button type="button" className="examora-saved-location__change" onClick={requestLocation}>
+            Change
+          </button>
+        </p>
+      ) : (
       <section className="examora-location-option" aria-labelledby="location-heading">
         <span className="examora-location-option__icon"><MapPin size={20} aria-hidden="true" /></span>
         <div className="examora-location-option__copy">
@@ -364,12 +380,7 @@ const Confirm: React.FC = () => {
         </div>
       </section>
 
-      <details className="examora-raw-ocr">
-        <summary>View original text</summary>
-        <div className="examora-raw-ocr__content">
-          {rawOcrText || "Original document text isn't available."}
-        </div>
-      </details>
+      )}
 
       <div className="examora-confirm-action">
         <div className="examora-confirm-action__inner">

@@ -3,10 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { doc, onSnapshot } from "firebase/firestore";
 import { ArrowLeft, FileUp, FolderOpen, X } from "lucide-react";
 import Screen from "../components/Screen";
+import clayBackpack from "../assets/brand/clay-backpack.webp";
 import {
   Button,
   ErrorState,
-  ProgressIndicator,
 } from "../components/design/DesignSystem";
 import { db } from "../services/firebase";
 import { uploadFile } from "../services/exam";
@@ -31,6 +31,90 @@ function getFileTypeLabel(file: File): string {
   return "File";
 }
 
+const TOTAL_SQUARES = 12;
+// Seconds after processing starts at which squares 4..11 fill. The pace
+// eases off towards the end and holds at 11/12 until the backend confirms
+// completion, so the bar never claims to be done early.
+const PROCESSING_FILL_AT = [0.8, 2, 3.4, 5, 7, 9.5, 13, 18];
+
+function SegmentedUploadProgress({
+  phase,
+  progress,
+  complete,
+}: {
+  phase: "transferring" | "processing";
+  progress: number | null;
+  complete: boolean;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const transferStartRef = useRef(Date.now());
+  const processingStartRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (phase === "processing" && processingStartRef.current === null) {
+      processingStartRef.current = Date.now();
+    }
+  }, [phase]);
+
+  useEffect(() => {
+    if (complete) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(timer);
+  }, [complete]);
+
+  const transferElapsed = (now - transferStartRef.current) / 1000;
+  const processingElapsed = processingStartRef.current === null
+    ? 0
+    : (now - processingStartRef.current) / 1000;
+
+  let filled: number;
+  if (complete) {
+    filled = TOTAL_SQUARES;
+  } else if (phase === "transferring") {
+    // First 3 squares track the real upload percentage when we have it.
+    filled = progress !== null
+      ? Math.min(3, Math.max(1, Math.round((progress / 100) * 3)))
+      : Math.min(3, 1 + Math.floor(transferElapsed / 1.2));
+  } else {
+    filled = 3 + PROCESSING_FILL_AT.filter((at) => processingElapsed >= at).length;
+  }
+
+  const stageText = complete
+    ? "Preparing your plan…"
+    : phase === "transferring"
+      ? "Uploading your document…"
+      : filled <= 6
+        ? "Reading the document…"
+        : filled <= 9
+          ? "Extracting exam details…"
+          : "Preparing your plan…";
+
+  return (
+    <div className="examora-upload-squares">
+      <div
+        className="examora-upload-squares__bar"
+        role="progressbar"
+        aria-label="Document processing progress"
+        aria-valuemin={0}
+        aria-valuemax={TOTAL_SQUARES}
+        aria-valuenow={filled}
+        aria-valuetext={stageText}
+      >
+        {Array.from({ length: TOTAL_SQUARES }, (_, index) => (
+          <span
+            key={index}
+            aria-hidden="true"
+            className={`examora-upload-squares__square${index < filled ? " is-filled" : ""}`}
+          />
+        ))}
+      </div>
+      <p className="examora-upload-progress__status" role="status" aria-live="polite">
+        {stageText}
+      </p>
+    </div>
+  );
+}
+
 const Upload: React.FC = () => {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,18 +126,22 @@ const Upload: React.FC = () => {
   const [errorSource, setErrorSource] = useState<ErrorSource>(null);
   const [dragActive, setDragActive] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
+  const [processingComplete, setProcessingComplete] = useState(false);
   const [watchAttempt, setWatchAttempt] = useState(0);
 
   useEffect(() => {
     if (!processingId || status !== "uploading") return;
 
-    return onSnapshot(
+    let navigateTimer: number | undefined;
+
+    const unsubscribe = onSnapshot(
       doc(db, "exams", processingId),
       (snapshot) => {
         if (!snapshot.exists()) return;
         const data = snapshot.data();
         if (data.status === "completed") {
-          window.setTimeout(() => {
+          setProcessingComplete(true);
+          navigateTimer = window.setTimeout(() => {
             navigate(`/confirm/${processingId}`, {
               state: { exam: { ...data, id: processingId } },
             });
@@ -73,6 +161,10 @@ const Upload: React.FC = () => {
         setErrorMessage("We lost the connection while checking your upload. You can try checking its status again.");
       }
     );
+    return () => {
+      if (navigateTimer) window.clearTimeout(navigateTimer);
+      unsubscribe();
+    };
   }, [processingId, status, watchAttempt, navigate]);
 
   const runUpload = async (file: File) => {
@@ -83,6 +175,7 @@ const Upload: React.FC = () => {
     setErrorSource(null);
     setErrorMessage("");
     setProcessingId(null);
+    setProcessingComplete(false);
 
     try {
       const response = await uploadFile(file, (percent: number | null) => setProgress(percent));
@@ -130,6 +223,7 @@ const Upload: React.FC = () => {
 
   const retryStatusCheck = () => {
     if (!processingId) return;
+    setProcessingComplete(false);
     setStatus("uploading");
     setUploadPhase("processing");
     setProgress(null);
@@ -142,6 +236,7 @@ const Upload: React.FC = () => {
     setStatus("idle");
     setSelectedFile(null);
     setProcessingId(null);
+    setProcessingComplete(false);
     setProgress(null);
     setErrorSource(null);
     setErrorMessage("");
@@ -158,17 +253,16 @@ const Upload: React.FC = () => {
   const isUploading = status === "uploading";
 
   return (
-    <Screen className="examora-upload-page">
+    <Screen withNav className="examora-upload-page">
       <header className="examora-page-header">
-        <Button
-          variant="ghost"
-          className="examora-back-button"
-          aria-label="Back to home"
+        <button
+          type="button"
+          className="examora-back-button examora-back-button--circle"
+          aria-label="Back"
           onClick={() => navigate("/home")}
         >
-          <ArrowLeft size={19} aria-hidden="true" />
-          <span>Back</span>
-        </Button>
+          <ArrowLeft size={20} aria-hidden="true" />
+        </button>
         <span className="examora-upload-step">ADMIT CARD</span>
       </header>
       <input
@@ -211,10 +305,6 @@ const Upload: React.FC = () => {
             <span>PDF, JPG or PNG, up to 10 MB.<br />A clear, straight-on photo works best.</span>
             <span className="examora-dropzone__button">Choose a file</span>
           </div>
-          <aside className="examora-upload-info">
-            <FileUp size={18} aria-hidden="true" />
-            <p><strong>On your phone?</strong> Tap “Choose a file” to take a photo or pick one from your gallery. On desktop, you can also drag the file in.</p>
-          </aside>
         </>
       )}
 
@@ -236,18 +326,11 @@ const Upload: React.FC = () => {
               <X size={19} aria-hidden="true" />
             </button>
           </div>
-          <ProgressIndicator
-            currentStep={progress ?? 0}
-            totalSteps={100}
-            label={uploadPhase === "transferring" ? "File upload progress" : "Document processing"}
-            valueText={uploadPhase === "transferring" && progress !== null
-              ? `${progress}%`
-              : uploadPhase === "transferring" ? "Uploading" : "Processing"}
-            indeterminate={progress === null}
+          <SegmentedUploadProgress
+            phase={uploadPhase}
+            progress={progress}
+            complete={processingComplete}
           />
-          <p className="examora-upload-progress__status" role="status">
-            {uploadPhase === "transferring" ? "Uploading your admit card…" : "Reading your document and preparing its details…"}
-          </p>
           <p className="examora-upload-progress__notice">
             Leaving this screen won’t stop processing already sent to the service.
           </p>
@@ -257,9 +340,11 @@ const Upload: React.FC = () => {
       {status === "error" && (
         <div className="examora-upload-error">
           <ErrorState
-            title={errorSource === "processing" ? "This document couldn't be read" : "Upload interrupted"}
+            title={errorSource === "processing"
+              ? "This document couldn't be read"
+              : "Upload interrupted"}
             message={errorMessage}
-            illustration={<img src="/design-assets/illustrations/folder.svg" alt="" />}
+            illustration={<img className="examora-clay examora-clay--empty" src={clayBackpack} alt="" aria-hidden="true" />}
             onRetry={errorSource === "connection" && processingId ? retryStatusCheck : undefined}
             retryLabel="Check status again"
             secondaryAction={
@@ -271,9 +356,17 @@ const Upload: React.FC = () => {
         </div>
       )}
 
-      <p className="examora-upload-privacy">
-        Your document is only used to build your exam plan.
-      </p>
+      <footer className="examora-upload-footer">
+        {status === "idle" && (
+          <aside className="examora-upload-info">
+            <FileUp size={18} aria-hidden="true" />
+            <p><strong>On your phone?</strong> Tap “Choose a file” to take a photo or pick one from your gallery. On desktop, you can also drag the file in.</p>
+          </aside>
+        )}
+        <p className="examora-upload-privacy">
+          Your document is only used to build your exam plan.
+        </p>
+      </footer>
     </Screen>
   );
 };

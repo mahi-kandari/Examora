@@ -23,11 +23,55 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
+  const data = payload.data || {};
   const title = (payload.notification && payload.notification.title) || 'Examora';
+  const actions = [];
+  if (data.url || data.examId) {
+    actions.push({ action: 'view-plan', title: 'View plan' });
+  }
+  if (data.mapUrl) {
+    actions.push({ action: 'open-maps', title: 'Open in Maps' });
+  }
   const options = {
     body: (payload.notification && payload.notification.body) || '',
     icon: '/favicon.svg',
-    data: payload.data || {},
+    badge: '/favicon.svg',
+    data,
+    actions,
+    // Gate-closing is the one time-sensitive nudge that should stay visible.
+    requireInteraction: data.type === 'gate_closing',
   };
   self.registration.showNotification(title, options);
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const data = event.notification.data || {};
+
+  if (event.action === 'open-maps' && data.mapUrl) {
+    event.waitUntil(
+      self.clients.openWindow
+        ? self.clients.openWindow(data.mapUrl)
+        : Promise.resolve(undefined)
+    );
+    return;
+  }
+
+  const target = data.url || (data.examId ? `/exams/${data.examId}` : '/notifications');
+  const url = new URL(target, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
+      for (const client of clientList) {
+        if (!('focus' in client)) continue;
+        try {
+          if ('navigate' in client) await client.navigate(url);
+          return client.focus();
+        } catch {
+          // If navigating this tab is blocked, fall through to opening a new one.
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+      return undefined;
+    })
+  );
 });

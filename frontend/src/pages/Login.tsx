@@ -1,5 +1,10 @@
-import { useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  markOnboardingSeen,
+  needsPermissions,
+  returnPathFromState,
+} from "../utils/entryFlow";
 import { Button, SegmentedSwitch, TextField } from "../components/design/DesignSystem";
 import { BrandMark } from "../components/EntryIllustration";
 import { useAuth } from "../contexts/AuthContext";
@@ -47,9 +52,37 @@ const Login = () => {
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [loadingAction, setLoadingAction] = useState<LoadingAction>(null);
-  const { loginWithEmail, signupWithEmail, loginWithGoogle, resetPassword } =
-    useAuth() as AuthActions;
+  const { user, loading: authLoading, loginWithEmail, signupWithEmail, loginWithGoogle, resetPassword } =
+    useAuth() as AuthActions & {
+      user: { uid: string } | null;
+      loading: boolean;
+    };
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = returnPathFromState(location.state);
+  const signingInRef = useRef(false);
+
+  // Already signed in (e.g. cold start landing here): go straight to the
+  // return-to page or home. The ref stops this racing the post-login
+  // permissions step below.
+  useEffect(() => {
+    if (!authLoading && user && !signingInRef.current) {
+      markOnboardingSeen();
+      navigate(returnTo, { replace: true });
+    }
+  }, [authLoading, user, navigate, returnTo]);
+
+  const continueAfterLogin = (credential: unknown) => {
+    markOnboardingSeen();
+    const uid = credential && typeof credential === "object" && "user" in credential
+      ? (credential as { user?: { uid?: string } }).user?.uid
+      : undefined;
+    if (needsPermissions(uid ?? user?.uid)) {
+      navigate("/permissions", { replace: true, state: { from: returnTo } });
+    } else {
+      navigate(returnTo, { replace: true });
+    }
+  };
 
   const nameError = fieldError?.field === "name"
     ? fieldError.message
@@ -98,14 +131,14 @@ const Login = () => {
     }
 
     setLoadingAction("submit");
+    signingInRef.current = true;
     try {
-      if (mode === "signin") {
-        await loginWithEmail(email.trim(), password);
-      } else {
-        await signupWithEmail(name.trim(), email.trim(), password);
-      }
-      navigate("/permissions");
+      const credential = mode === "signin"
+        ? await loginWithEmail(email.trim(), password)
+        : await signupWithEmail(name.trim(), email.trim(), password);
+      continueAfterLogin(credential);
     } catch (error) {
+      signingInRef.current = false;
       const code = getErrorCode(error);
       if (code === "auth/invalid-email") {
         setFieldError({ field: "email", message: "That email looks incomplete — check for a missing “.edu” or “.com”." });
@@ -135,10 +168,12 @@ const Login = () => {
   const handleGoogle = async () => {
     clearFeedback();
     setLoadingAction("google");
+    signingInRef.current = true;
     try {
-      await loginWithGoogle();
-      navigate("/permissions");
+      const credential = await loginWithGoogle();
+      continueAfterLogin(credential);
     } catch (error) {
+      signingInRef.current = false;
       if (getErrorCode(error) !== "auth/popup-closed-by-user") {
         setFormError("Google sign-in didn't finish. Please try again.");
       }
@@ -188,7 +223,7 @@ const Login = () => {
 
         <div className="examora-auth__intro">
           <h1 id="auth-title" className="examora-auth__title">
-            {mode === "signin" ? "Welcome back" : "Create your account"}
+            {mode === "signin" ? <>Welcome <strong>back</strong></> : <>Create your <strong>account</strong></>}
           </h1>
           <p className="examora-auth__subtitle">
             {mode === "signin"
@@ -298,7 +333,11 @@ const Login = () => {
         </Button>
 
         <p className="examora-auth__legal">
-          By continuing you agree to Examora&apos;s Terms and Privacy Policy. Your admit cards stay yours — we only read what you upload.
+          By continuing you agree to Examora&apos;s{" "}
+          <Link to="/terms" style={{ color: "inherit", fontWeight: 600 }}>Terms</Link>{" "}
+          and{" "}
+          <Link to="/privacy" style={{ color: "inherit", fontWeight: 600 }}>Privacy Policy</Link>.
+          Your admit cards stay yours — we only read what you upload.
         </p>
       </section>
     </main>

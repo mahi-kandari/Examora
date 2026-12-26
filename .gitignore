@@ -15,17 +15,26 @@ frontend/dist-ssr/
 # Environment Variables & Secrets
 .env
 .env.local
+.env.*
+!.env.example
 *.env
 backend/.env
 frontend/.env
 frontend/.env.local
+serviceAccountKey.json
 backend/serviceAccountKey.json
+**/serviceAccountKey.json
 
 # Cache & Temporary Files
 __pycache__/
 *.pyc
 backend/__pycache__/
+eta_cache.json
 backend/eta_cache.json
+**/eta_cache.json
+geocode_cache.json
+backend/geocode_cache.json
+**/geocode_cache.json
 logs/
 *.log
 npm-debug.log*
@@ -35,6 +44,11 @@ pnpm-debug.log*
 
 # Uploads & Media
 uploads/
+backend/uploads/
+storage/
+
+# Local UI backup snapshots (kept on disk, not in git)
+frontend/.ui-backup-*/
 
 # OS Files & IDE Settings
 .DS_Store
