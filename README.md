@@ -34,7 +34,9 @@ Examora is a premium consumer web application built to eliminate exam-day anxiet
 
 ## 🔑 Required Local Environment Variables
 
-Create a `.env` file in the root directory (refer to `.env.example`):
+Create a `.env` file in the root directory **or** in `backend/`
+(refer to `.env.example`) — both locations are loaded, and
+`backend/.env` takes precedence when a variable is set in both:
 
 ```env
 # Path to your Firebase service account JSON key file
@@ -57,7 +59,7 @@ CHRONOS_CACHE_PATH=/tmp/examora-eta_cache.json
 EXTRACTION_MODE=auto
 OCR_SPACE_API_KEY=your_ocr_space_key_here
 GROQ_API_KEY=your_groq_key_here
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=openai/gpt-oss-120b
 ```
 
 For the **Frontend**, configure your Firebase project variables in `frontend/src/services/firebase.ts` (or `frontend/.env`):
@@ -89,8 +91,10 @@ Extraction is pluggable and config-selected with `EXTRACTION_MODE`
 2. **Cloud OCR + structuring** (production) — scanned PDFs/photos go
    to [OCR.space](https://ocr.space/ocrapi) (pages rendered and
    compressed under its 1 MB free-tier cap), then
-   [Groq](https://console.groq.com) (`llama-3.3-70b-versatile` by
-   default) structures the text into the strict 9-field schema.
+   [Groq](https://console.groq.com) (`openai/gpt-oss-120b` by
+   default; the retired `llama-3.3-70b-versatile` is auto-mapped to it)
+   structures the text into the strict 9-field schema. Times are
+   stored 24-hour (`14:00`) and displayed with AM/PM.
 3. **Local fallback** — EasyOCR + Tesseract and Ollama `qwen2.5:3b`
    run fully offline on your own machine. Any cloud failure falls
    back here automatically; `EXTRACTION_MODE=local` never calls the
@@ -106,7 +110,8 @@ and raw OCR text is never stored (length + hash only).
 - OCR.space: https://ocr.space/ocrapi/freekey — 25,000 requests/month
 - Groq: https://console.groq.com/keys — free tier, create an API key
 
-Put them in `.env` locally (copy `.env.example`), or in your host's
+Put them in `.env` locally — project root or `backend/.env`
+(backend wins if both set a variable; copy `.env.example`) — or in your host's
 environment-variable settings when deploying — never commit real
 keys. For a cloud host, install the slim
 `requirements-cloud.txt` instead of `requirements.txt`: EasyOCR,

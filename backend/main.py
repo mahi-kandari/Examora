@@ -7,8 +7,11 @@ from pathlib import Path
 
 try:
     from dotenv import load_dotenv
-    load_dotenv()
-    load_dotenv(Path(__file__).resolve().parent / ".env")
+    _backend_dir = Path(__file__).resolve().parent
+    # Project-root .env first, then backend/.env with override so keys
+    # placed in backend/.env win over blank placeholders in the root file.
+    load_dotenv(_backend_dir.parent / ".env")
+    load_dotenv(_backend_dir / ".env", override=True)
 except ImportError:
     pass
 

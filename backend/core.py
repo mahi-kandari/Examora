@@ -12,6 +12,18 @@ import logging
 import fitz  # PyMuPDF - PDF text layer + rendering
 import requests
 
+# Load .env here too (not only in main.py) so the extractor sees the
+# API keys even when imported on its own. Root .env first, then
+# backend/.env with override — backend/.env takes precedence.
+try:
+    from pathlib import Path as _Path
+    from dotenv import load_dotenv as _load_dotenv
+    _backend_dir = _Path(__file__).resolve().parent
+    _load_dotenv(_backend_dir.parent / ".env")
+    _load_dotenv(_backend_dir / ".env", override=True)
+except ImportError:
+    pass
+
 # Heavy local-only engines (easyocr, pytesseract, cv2, ollama) are
 # imported lazily inside the methods that need them, so a cloud
 # deployment using OCR.space + Groq does not need them installed.
@@ -172,6 +184,132 @@ MAX_PDF_PAGES = 10
 # production) — never hardcode them.
 OCR_SPACE_URL = "https://api.ocr.space/parse/image"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+# llama-3.3-70b-versatile was retired from Groq's free tier (Aug 2026)
+# and now 404s; gpt-oss-120b is the current free-tier replacement.
+GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b"
+_GROQ_RETIRED_MODELS = {
+    "llama-3.3-70b-versatile": GROQ_DEFAULT_MODEL,
+    "llama-3.1-70b-versatile": GROQ_DEFAULT_MODEL,
+    "llama3-70b-8192": GROQ_DEFAULT_MODEL,
+    "llama-3.1-8b-instant": "openai/gpt-oss-20b",
+    "llama3-8b-8192": "openai/gpt-oss-20b",
+    "mixtral-8x7b-32768": GROQ_DEFAULT_MODEL,
+    "gemma2-9b-it": "openai/gpt-oss-20b",
+}
+
+
+def groq_model():
+    """Configured Groq model, with retired IDs mapped to replacements.
+
+    A stale GROQ_MODEL in .env (e.g. the retired llama-3.3-70b-versatile)
+    must not 404 every extraction, so known-retired IDs are swapped with
+    a warning instead of being sent to the API.
+    """
+    model = (os.getenv("GROQ_MODEL") or "").strip() or GROQ_DEFAULT_MODEL
+    replacement = _GROQ_RETIRED_MODELS.get(model.lower())
+    if replacement:
+        logger.warning(
+            "GROQ_MODEL=%s is retired on Groq; using %s instead. "
+            "Update GROQ_MODEL in your .env to silence this.",
+            model, replacement,
+        )
+        return replacement
+    return model
+
+
+# ---------- TIME NORMALISATION (24-hour storage) ----------
+# Times are stored as 24-hour "HH:MM" everywhere. The old 12-hour
+# strings lost their meridiem in the wild ("2:00 PM" -> "02:00"), which
+# silently turned afternoon exams into 2 AM plans. Display layers
+# format back to 12-hour with AM/PM.
+_TIME_RE = re.compile(r"^(\d{1,2})[:.](\d{2})\s*([AaPp])\.?[Mm]\.?$|^(\d{1,2})[:.](\d{2})$")
+
+
+def normalize_time_24h(value):
+    """'2:00 PM' -> '14:00', '14:00' -> '14:00', '02:00' -> '02:00'.
+
+    Returns None for anything that is not a plausible clock time.
+    A bare 12-hour-looking value keeps its hour here; the source-text
+    meridiem check below is what repairs a dropped PM.
+    """
+    if not isinstance(value, str):
+        return None
+    match = _TIME_RE.match(value.strip())
+    if not match:
+        return None
+    if match.group(3):  # explicit meridiem
+        hour, minute = int(match.group(1)), int(match.group(2))
+        if not 1 <= hour <= 12 or minute > 59:
+            return None
+        hour %= 12
+        if match.group(3).upper() == "P":
+            hour += 12
+    else:
+        hour, minute = int(match.group(4)), int(match.group(5))
+        if hour > 23 or minute > 59:
+            return None
+    return f"{hour:02d}:{minute:02d}"
+
+
+def _source_time_24h(raw_text, label_patterns):
+    """First labelled time WITH meridiem in the card text, as 24h.
+
+    Deterministic ground truth: if the card says "Reporting Time
+    2:00 PM", that beats whatever the LLM returned.
+    """
+    for pattern in label_patterns:
+        match = re.search(pattern, raw_text, re.IGNORECASE)
+        if match:
+            normalized = normalize_time_24h(
+                f"{match.group(1)}:{match.group(2)} {match.group(3)}"
+            )
+            if normalized:
+                return normalized
+    return None
+
+
+_TIME_WITH_MERIDIEM = r"(\d{1,2})[:.](\d{2})\s*([AP]M)"
+_SOURCE_TIME_PATTERNS = {
+    "reporting_time": [
+        r"reporting\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+        r"gate\s*entry\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+        r"(?:must\s+)?report\b[^.\n]{0,60}?\bby\s+" + _TIME_WITH_MERIDIEM,
+        r"reach\s+the\s+(?:exam\s+)?cent(?:re|er)\s+by\s+" + _TIME_WITH_MERIDIEM,
+    ],
+    "exam_start_time": [
+        r"exam(?:ination)?\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+        r"(?:exam(?:ination)?|test)\s+(?:will\s+)?start(?:s)?\s+at\s+" + _TIME_WITH_MERIDIEM,
+        r"shift\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+    ],
+    "gate_closing": [
+        r"gate\s*clos(?:e|es|ing|ure)(?:\s*time)?[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+        r"entry\s+gate\s+will\s+close\s+at\s+" + _TIME_WITH_MERIDIEM,
+        r"gate\s+will\s+close\s+at\s+" + _TIME_WITH_MERIDIEM,
+    ],
+}
+
+
+def repair_times_from_source(data, raw_text):
+    """Override LLM times with labelled meridiem times from the card.
+
+    Only fires when the card text itself carries AM/PM next to a label,
+    so it can fix a dropped PM ("02:00" for a 2:00 PM reporting) but
+    never invents a meridiem the card did not state.
+    """
+    if not raw_text:
+        return data
+    for field in ("reporting_time", "exam_start_time"):
+        source = _source_time_24h(raw_text, _SOURCE_TIME_PATTERNS[field])
+        if source and data.get(field) != source:
+            logger.info(
+                "Time repair: %s %r -> %r (meridiem from card text).",
+                field, data.get(field), source,
+            )
+            data[field] = source
+    gate = _source_time_24h(raw_text, _SOURCE_TIME_PATTERNS["gate_closing"])
+    if gate:
+        data["gate_details"] = f"Gate closes at {gate}"
+    return data
 # OCR.space free tier rejects files over 1 MB; stay safely under it.
 OCR_SPACE_MAX_BYTES = 950_000
 # A PDF text layer with at least this many characters is trusted as-is
@@ -254,13 +392,27 @@ def validate_extracted_data(data):
     clean = {}
     for key in EXTRACTED_KEYS:
         value = data.get(key)
-        if key in _STRING_LIMITS:
+        if key in ("exam_start_time", "reporting_time"):
+            # Stored 24-hour; unparseable values are dropped, not kept
+            # as ambiguous strings the planner would misread.
+            clean[key] = normalize_time_24h(value) if isinstance(value, str) else None
+        elif key in _STRING_LIMITS:
             clean[key] = _clean_string(value, _STRING_LIMITS[key])
         elif key in _LIST_LIMITS:
             max_items, max_chars = _LIST_LIMITS[key]
             clean[key] = _clean_string_list(value, max_items, max_chars)
         else:  # ocr_confidence
             clean[key] = _clean_confidence(value)
+    # Gate details: rewrite any embedded 12-hour time to 24-hour so
+    # "Gate closes at 2:40 PM" is stored as "Gate closes at 14:40".
+    gate = clean.get("gate_details")
+    if gate:
+        def _gate_time(match):
+            normalized = normalize_time_24h(match.group(0))
+            return normalized or match.group(0)
+        clean["gate_details"] = re.sub(
+            r"\b\d{1,2}[:.]\d{2}\s*[AP]M\b", _gate_time, gate, flags=re.IGNORECASE
+        )
     return clean
 
 
@@ -537,9 +689,9 @@ PARSING RULES (Follow strictly):
 
 2. exam_date: Look for "Date of Test", "Exam Date". Convert: DD-MM-YYYY → YYYY-MM-DD . Repair OCR: "017zzoig" → "01-09-2019".
 
-3. exam_start_time: Look for time range like "2.00 PM – 4.00 PM". Extract ONLY the START time. Convert "2.00 PM" → "02:00 PM".
+3. exam_start_time: Look for time range like "3.00 PM – 5.00 PM". Extract ONLY the START time. ALWAYS output 24-hour "HH:MM": "3.00 PM" → "15:00", "9.00 AM" → "09:00". NEVER output AM/PM, NEVER drop the PM (an afternoon exam is 15:00, not 03:00).
 
-4. reporting_time: Look for "Reporting Time" or "Gate Entry Time". If OCR noise like "Q1.0/ PM" → convert to "01:00 PM". If missing, infer 60 min before start.
+4. reporting_time: Look for "Reporting Time" or "Gate Entry Time". ALWAYS output 24-hour "HH:MM": "2:00 PM" → "14:00". If OCR noise like "Q1.0/ PM" → convert to "13:00". If missing, infer 60 min before start.
 
 5. center (CRITICAL - MUST BE A STRING):
    - Combine the venue name + full address into ONE comma-separated string.
@@ -548,7 +700,7 @@ PARSING RULES (Follow strictly):
    - DO NOT split into building_name, street_address, city, etc.
    - DO NOT include names of officials (Dr., Director, Invigilator, Controller).
 
-6. gate_details: Look for "Gate Closure Time" or gate numbers. Extract as a string (e.g., "Gate closes at 01:20 PM").
+6. gate_details: Look for "Gate Closure Time" or gate numbers. Extract as a string with a 24-hour time (e.g., "Gate closes at 14:40" for 2:40 PM).
 
 7. required_documents: Return LIST of physical items student must carry, one entry per thing to pack. Include only items the card actually asks for, e.g.:
 - Admit Card / Hall Ticket (always required)
@@ -580,21 +732,24 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
         ]
         if _use_cloud_llm():
             try:
-                return self._finalize_parsed(self._parse_with_groq(messages))
+                return self._finalize_parsed(self._parse_with_groq(messages), raw_text)
             except Exception as e:
                 logger.warning("Groq failed (%s); falling back to Ollama.", e)
         try:
-            return self._finalize_parsed(self._parse_with_ollama(messages))
+            return self._finalize_parsed(self._parse_with_ollama(messages), raw_text)
         except Exception as e:
             logger.error(f"LLM parsing failed: {e}")
             # Return a safe fallback dict if every engine crashes
             return validate_extracted_data({})
 
     @staticmethod
-    def _finalize_parsed(data):
+    def _finalize_parsed(data, raw_text=""):
         # Exactly the 9 known keys, types validated/coerced, extra
         # keys stripped, strings/lists capped (see validator above).
         data = validate_extracted_data(data)
+        # The card's own labelled AM/PM times beat the LLM: repairs a
+        # dropped PM before anything is stored or planned from.
+        data = repair_times_from_source(data, raw_text)
         # Collapse ID alternatives ("Aadhaar OR Driving Licence") into
         # one checklist item even if the model expanded them.
         if data.get('required_documents') is not None:
@@ -605,8 +760,7 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
 
     @staticmethod
     def _parse_with_groq(messages):
-        model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() \
-            or "llama-3.3-70b-versatile"
+        model = groq_model()
         response = requests.post(
             GROQ_URL,
             headers={
@@ -622,9 +776,24 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
             timeout=_env_timeout("GROQ_TIMEOUT_SECONDS", 30),
         )
         response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
+        message = response.json()["choices"][0]["message"]
+        # gpt-oss is a reasoning model: its chain-of-thought arrives in
+        # a separate "reasoning" field and content holds only the JSON
+        # (response_format json_object is supported). Never parse the
+        # reasoning field; tolerate code fences / stray prose in content.
+        content = (message.get("content") or "").strip()
+        if not content:
+            raise RuntimeError("Groq returned empty content.")
+        content = re.sub(r"^```(?:json)?\s*|\s*```$", "", content)
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError:
+            start, end = content.find("{"), content.rfind("}")
+            if start == -1 or end <= start:
+                raise
+            parsed = json.loads(content[start:end + 1])
         logger.info("Groq (%s) structured the extraction.", model)
-        return json.loads(content)
+        return parsed
 
     @staticmethod
     def _parse_with_ollama(messages):
@@ -646,7 +815,7 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
         """
         conf = {}
         date_pattern = r'^\d{4}-\d{2}-\d{2}$'
-        time_pattern = r'^(0?[1-9]|1[0-2]):[0-5][0-9] (AM|PM)$'
+        time_pattern = r'^([01][0-9]|2[0-3]):[0-5][0-9]$'  # stored 24-hour
 
         for key, value in data.items():
             if key == 'ocr_confidence':  # Skip scoring the confidence field itself
@@ -711,7 +880,7 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
                 re.IGNORECASE,
             )
             if reporting_match:
-                final_data['reporting_time'] = reporting_match.group(1).replace('.', ':').upper().strip()
+                final_data['reporting_time'] = normalize_time_24h(reporting_match.group(1))
         
         # 4. Never persist the full OCR text (personal admit-card
         # contents); keep only its length and hash for debugging.

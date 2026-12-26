@@ -56,6 +56,12 @@ export function formatMinutesToTime(totalMinutes: number): string {
   return `${String(hour12).padStart(2, "0")}:${String(minute).padStart(2, "0")} ${meridiem}`;
 }
 
+/** Stored times are 24-hour ("14:00"); always show AM/PM to the user. */
+export function formatTimeDisplay(value?: string | null): string | null {
+  const minutes = parseTimeToMinutes(value);
+  return minutes === null ? null : formatMinutesToTime(minutes);
+}
+
 export function getGateClosingTime(exam: ExamScheduleSource): string | null {
   // Admit-card instruction text wins over the stored field: stored
   // values were sometimes fabricated (reporting + 60) while the card
@@ -67,10 +73,10 @@ export function getGateClosingTime(exam: ExamScheduleSource): string | null {
   const match = source.match(
     /(?:gate\b[^.\n]{0,50}(?:close|closing|closure)|closing\s+time)[^.\n]{0,40}?(\d{1,2}[.:]\d{2}\s*(?:AM|PM)?)/i
   );
-  if (match && parseTimeToMinutes(match[1]) !== null) return match[1].trim();
-  if (parseTimeToMinutes(exam.gate_closing_time) !== null) {
-    return exam.gate_closing_time!.trim();
-  }
+  const fromText = formatTimeDisplay(match?.[1]);
+  if (fromText) return fromText;
+  const stored = formatTimeDisplay(exam.gate_closing_time);
+  if (stored) return stored;
   return null;
 }
 

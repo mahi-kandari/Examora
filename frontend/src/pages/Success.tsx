@@ -12,7 +12,7 @@ import {
 import { useAuth } from "../contexts/AuthContext";
 import { useCountdown } from "../hooks/useCountdown";
 import { db } from "../services/firebase";
-import { formatMinutesToTime, getGateClosingTime, getTrafficPoints, parseTimeToMinutes, roundMinutes } from "../utils/examSchedule";
+import { formatMinutesToTime, formatTimeDisplay, getGateClosingTime, getTrafficPoints, parseTimeToMinutes, roundMinutes } from "../utils/examSchedule";
 import { formatExamDate, parseExamDate } from "../utils/examPresentation";
 import { formatDistanceKm, longDistanceMessage, useTravelAssessment } from "../utils/travelDistance";
 import { computeRouteDeparture, useRoutePlan } from "../utils/routePlan";
@@ -79,12 +79,14 @@ const Success: React.FC = () => {
         parseTimeToMinutes(exam?.reporting_time),
         cachedRoute?.minutes
       );
+  // Stored times are 24-hour; every user-facing time shows AM/PM.
   const displayDepartureTime = routePlan
     ? formatMinutesToTime(routePlan.departureMinutes)
-    : exam?.safe_departure_time;
+    : formatTimeDisplay(exam?.safe_departure_time) ?? undefined;
   const displayArrivalTime = routePlan
     ? formatMinutesToTime(routePlan.arrivalMinutes)
-    : exam?.predicted_arrival_time;
+    : formatTimeDisplay(exam?.predicted_arrival_time) ?? undefined;
+  const displayReportingTime = formatTimeDisplay(exam?.reporting_time) ?? undefined;
 
   // Google Pay-style tick first, then the page reveals section by section.
   useEffect(() => {
@@ -268,7 +270,7 @@ const Success: React.FC = () => {
     : !exam.exam_date
       ? "An exam date is needed before a departure suggestion can be prepared."
       : !hasCentreAddress
-        ? `A centre address is needed to estimate the journey. Reporting is ${exam.reporting_time}${gateClosingTime ? ` and the gate closes at ${gateClosingTime}` : ""}.`
+        ? `A centre address is needed to estimate the journey. Reporting is ${displayReportingTime}${gateClosingTime ? ` and the gate closes at ${gateClosingTime}` : ""}.`
         : "A departure suggestion couldn't be prepared for this plan. Your exam details and checklist are still saved.";
   const travelSourceLabel = routePlan
     ? "Route-based plan"
@@ -291,17 +293,28 @@ const Success: React.FC = () => {
     : trafficPoints.reduce((closest, point) =>
         Math.abs(point.departureMinutes - departureMinutes)
           < Math.abs(closest.departureMinutes - departureMinutes) ? point : closest);
+  const reportingHour = (() => {
+    const minutes = parseTimeToMinutes(exam.reporting_time);
+    return minutes === null ? null : Math.floor(minutes / 60);
+  })();
+  const glanceHeading = isLongDistance
+    ? "Your travel at a glance"
+    : reportingHour !== null && reportingHour >= 17
+      ? "Your evening at a glance"
+      : reportingHour !== null && reportingHour >= 12
+        ? "Your afternoon at a glance"
+        : "Your morning at a glance";
   const morningSteps = (isLongDistance
     ? [
         { time: "Day before", label: travel.city ? `Travel to ${travel.city}` : "Travel to the centre city", Icon: TrainFront, tone: "lavender" },
         { time: "Night before", label: "Stay near the centre", Icon: BedDouble, tone: "pink" },
-        exam.reporting_time && { time: exam.reporting_time, label: "Reporting", Icon: ClipboardCheck, tone: "blue" },
+        displayReportingTime && { time: displayReportingTime, label: "Reporting", Icon: ClipboardCheck, tone: "blue" },
         gateClosingTime && { time: gateClosingTime, label: "Gate closes", Icon: DoorClosed, tone: "peach" },
       ]
     : [
         displayDepartureTime && { time: displayDepartureTime, label: "Leave home", Icon: Home, tone: "lavender" },
         displayArrivalTime && { time: displayArrivalTime, label: "Reach the centre", Icon: MapPin, tone: "pink" },
-        exam.reporting_time && { time: exam.reporting_time, label: "Reporting", Icon: ClipboardCheck, tone: "blue" },
+        displayReportingTime && { time: displayReportingTime, label: "Reporting", Icon: ClipboardCheck, tone: "blue" },
         gateClosingTime && { time: gateClosingTime, label: "Gate closes", Icon: DoorClosed, tone: "peach" },
       ]
   ).filter(Boolean) as { time: string; label: string; Icon: typeof Home; tone: string }[];
@@ -366,7 +379,7 @@ const Success: React.FC = () => {
           </div>
           <p>{longDistanceMessage(travel)}</p>
           {exam.reporting_time && (
-            <p>Reporting time <strong>{exam.reporting_time}</strong> on exam day.</p>
+            <p>Reporting time <strong>{displayReportingTime}</strong> on exam day.</p>
           )}
           {countdown !== "--:--:--" && (
             <p className="examora-success-travel__countdown">Reporting in {countdown}</p>
@@ -403,8 +416,8 @@ const Success: React.FC = () => {
       )}
 
       {(isLongDistance || (travel.status !== "checking" && displayDepartureTime)) && morningSteps.length > 0 && (
-        <section className="examora-success-milestones examora-reveal" aria-label="Exam morning times">
-          <h2>{isLongDistance ? "Your travel at a glance" : "Your morning at a glance"}</h2>
+        <section className="examora-success-milestones examora-reveal" aria-label="Exam day times">
+          <h2>{glanceHeading}</h2>
           <ol className="examora-morning-path">
             {morningSteps.map(({ time, label, Icon, tone }) => (
               <li key={label} className="examora-morning-path__step">
