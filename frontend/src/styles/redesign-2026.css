@@ -1992,3 +1992,69 @@ input, textarea, select { max-width: 100%; }
   .examora-detail-page { column-gap: 64px; }
   .examora-success-page { column-gap: 64px; }
 }
+
+/* ---------- bottom sheets above navbar (2026-12-28) ----------
+   Root cause: .screen-content had z-index:1, creating a stacking
+   context that trapped fixed sheets (z-index:90) inside it, so the
+   sibling navbar (z-index:30) painted over the avatar picker and
+   delete-account sheets. Removing the content stacking context lets
+   sheet backdrops cover the navbar as intended. */
+.screen-content { z-index: auto; }
+.examora-bottom-nav { z-index: 30; }
+
+/* phone navbar: centred pill, never stretched edge to edge */
+@media (max-width: 639px) {
+  .examora-bottom-nav {
+    left: 50%; right: auto;
+    width: min(400px, calc(100% - 32px));
+    transform: translateX(-50%);
+  }
+}
+
+/* shared sheet backdrop: avatar picker + delete account */
+.examora-avatar-picker__backdrop {
+  z-index: 120;
+  padding:
+    max(16px, env(safe-area-inset-top, 0px))
+    16px
+    calc(16px + env(safe-area-inset-bottom, 0px));
+  overscroll-behavior: contain;
+}
+.examora-avatar-picker__backdrop > div {
+  max-width: 100%;
+  max-height: calc(
+    100dvh - 32px
+    - env(safe-area-inset-top, 0px)
+    - env(safe-area-inset-bottom, 0px)
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.examora-avatar-picker {
+  border-radius: 32px 32px 28px 28px;
+  padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+/* avatar options shrink with the column instead of overflowing:
+   320px sheet inner width is ~244px, so 4 columns are ~53px each */
+.examora-avatar-picker__option { min-width: 0; }
+.examora-avatar-picker__option img {
+  width: min(72px, 100%); height: auto; aspect-ratio: 1;
+}
+.examora-avatar-picker__option span { overflow-wrap: break-word; }
+
+/* native confirmation dialog (sign out): fit small phones */
+.examora-dialog {
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 380px) {
+  .examora-avatar-picker { padding-inline: 18px; }
+  .examora-avatar-picker__grid { gap: 8px; }
+  .examora-avatar-picker__backdrop .examora-button {
+    padding-inline: 10px; font-size: 14px;
+  }
+}
