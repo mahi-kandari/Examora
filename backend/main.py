@@ -58,10 +58,22 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 # Firebase initialization
+# Cloud hosts (Render) have no key file on disk: paste the whole service
+# account JSON into FIREBASE_CREDENTIALS_JSON. Locally, FIREBASE_CREDENTIALS
+# may point at a file path (or hold JSON), and backend/serviceAccountKey.json
+# is used as a dev fallback when present. Secret values are never logged.
+firebase_credentials_json = os.getenv("FIREBASE_CREDENTIALS_JSON")
 firebase_credentials = os.getenv("FIREBASE_CREDENTIALS")
 if not firebase_admin._apps:
     cred = None
-    if firebase_credentials:
+    if firebase_credentials_json:
+        try:
+            import json
+            cred = credentials.Certificate(json.loads(firebase_credentials_json))
+            logger.info("Firebase credentials loaded from FIREBASE_CREDENTIALS_JSON")
+        except Exception:
+            logger.warning("Could not parse FIREBASE_CREDENTIALS_JSON")
+    if cred is None and firebase_credentials:
         if os.path.exists(firebase_credentials):
             cred = credentials.Certificate(firebase_credentials)
         elif (BASE_DIR / firebase_credentials).exists():
@@ -73,7 +85,12 @@ if not firebase_admin._apps:
                 cred = credentials.Certificate(cred_dict)
             except Exception:
                 logger.warning("Could not parse FIREBASE_CREDENTIALS JSON string")
-    
+    if cred is None:
+        _local_key = Path(__file__).resolve().parent / "serviceAccountKey.json"
+        if _local_key.exists():
+            cred = credentials.Certificate(str(_local_key))
+            logger.info("Firebase credentials loaded from local serviceAccountKey.json")
+
     if cred:
         firebase_admin.initialize_app(cred)
     else:
@@ -123,7 +140,11 @@ def run_notification_job(*, dry_run: bool = False) -> dict | None:
     return summary
 
 
-scheduler = BackgroundScheduler()
+# Single instance only: the in-process scheduler would double-send
+# notifications if this service were scaled to multiple instances/workers.
+# Exam times are naive local times, so pin the scheduler to IST (the host
+# also gets TZ=Asia/Kolkata via render.yaml).
+scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
 scheduler.add_job(
     run_notification_job,
     trigger=IntervalTrigger(minutes=_scheduler_interval_minutes()),
@@ -135,6 +156,12 @@ scheduler.add_job(
 
 
 app = FastAPI(title="Examora Engine")
+
+
+@app.get("/health")
+def health() -> dict:
+    """Unauthenticated liveness check for Render; exposes no secrets."""
+    return {"status": "ok", "service": "examora-backend", "firestore": db is not None}
 
 
 @app.on_event("startup")

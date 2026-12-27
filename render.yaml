@@ -1,0 +1,50 @@
+# Examora backend on Render (free tier).
+# Render dashboard -> New -> Blueprint -> pick this repo; Render reads this file.
+# Secrets are marked sync: false, so Render asks you to paste each value
+# in the dashboard. Never commit real values here.
+services:
+  - type: web
+    name: examora-api
+    runtime: python
+    plan: free
+    # Keep ONE instance: the in-process notification scheduler would
+    # double-send if scaled out. Free tier is single-instance anyway.
+    buildCommand: pip install -r requirements-cloud.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      # Exam times are naive local times; the host must run in IST.
+      - key: TZ
+        value: Asia/Kolkata
+      - key: EXTRACTION_MODE
+        value: cloud
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: SCHEDULER_INTERVAL_MINUTES
+        value: "15"
+      # Ephemeral disk on Render: caches live in /tmp.
+      - key: CHRONOS_CACHE_PATH
+        value: /tmp/examora-eta_cache.json
+      - key: GEOCODE_CACHE_PATH
+        value: /tmp/examora-geocode_cache.json
+      # --- Secrets / values you paste in the Render dashboard ---
+      # Whole service-account JSON file contents, pasted as one value.
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: OCR_SPACE_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      # Any long random string you invent; protects /trigger-notifications.
+      - key: NOTIFICATIONS_CRON_SECRET
+        sync: false
+      # Comma-separated frontend origins, no trailing slash, e.g.
+      # https://examora.vercel.app,http://localhost:5173
+      # Fill in after the Vercel domain is known, then redeploy.
+      - key: CORS_ORIGINS
+        sync: false
+      # Optional: traffic-aware departure times. Leave blank to skip.
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
