@@ -75,106 +75,172 @@ Two views of the same system: the AI pipeline that turns a card into a plan, and
 
 ### AI Pipeline
 
-```mermaid
-flowchart TD
-    A["Admit card upload<br/>PDF, scan, or phone photo"] --> B{"Authenticated upload<br/>magic-byte type check<br/>10 MB / 10-page caps"}
-    B --> C["Exam document created<br/>status: processing<br/>client watches Firestore in real time"]
-    C --> D{"Digital PDF<br/>text layer present?"}
-    D -- "Yes - PyMuPDF, 200+ chars" --> G["Raw card text<br/>OCR skipped entirely"]
-    D -- "No - scan or photo" --> E{"EXTRACTION_MODE<br/>cloud or local"}
-    E -- "Cloud" --> F1["OCR.space<br/>200 DPI render, compressed<br/>under API size cap"]
-    E -- "Local / fallback" --> F2["EasyOCR<br/>+ Tesseract fallback"]
-    F1 --> G
-    F2 --> G
-    G --> H{"LLM structured extraction<br/>strict JSON schema"}
-    H -- "Cloud" --> I1["Groq<br/>openai/gpt-oss-120b<br/>JSON mode"]
-    H -- "Local / fallback" --> I2["Ollama<br/>qwen2.5:3b"]
-    I1 --> J["Validation agent<br/>deterministic guardrails"]
-    I2 --> J
-    J --> K["Schema validation<br/>typed fields, extras stripped<br/>confidence clamped"]
-    K --> L["Time guardrails<br/>24-hour normalisation<br/>AM/PM repair from source text"]
-    L --> M{"Board date-sheet<br/>table detected?"}
-    M -- "Yes - real date-sheet evidence" --> N["Board rows validated<br/>subjects, dates, shared reporting<br/>decoy dates and junk rows rejected"]
-    M -- "No" --> O["Single-exam plan<br/>advertisement / DOB dates<br/>never become exam rows"]
-    N --> P["Instruction normalisation<br/>fragments merged into<br/>complete sentences"]
-    O --> P
-    P --> Q["File deleted<br/>raw OCR text never stored<br/>length + hash only"]
-    Q --> R["Human-in-the-loop review<br/>Confirm screen"]
-    R -- "Single card" --> S["Student corrects fields<br/>centre, documents, times"]
-    R -- "Board card" --> T["Checkbox subject list<br/>uncheck optional subjects<br/>edit any row"]
-    S --> U["PUT /confirm/id<br/>ownership + field allowlist"]
-    T --> V["POST /confirm/id/batch<br/>one plan per subject<br/>shared group_id"]
-    U --> W["Chronos planning agent"]
-    V --> W
-    W --> X["Server-side geocoding<br/>India-only, PIN/state/locality<br/>agreement, trust-labelled pins"]
-    X --> Y["OSRM routing from<br/>current location<br/>buffer-aware leave-by time"]
-    Y --> Z["Exam plan saved<br/>departure, arrival, reporting<br/>documents, reminders"]
-    Z --> AA["Notification workflow<br/>night-before, departure,<br/>leave-now, gate-closing"]
+```text
++------------------------------------------------------------------------------+
+| Admit card upload: PDF, scan, or phone photo                                 |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Authenticated upload: magic-byte type check, 10 MB / 10-page caps            |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Exam document created, status: processing                                    |
+| Client watches Firestore in real time                                        |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Digital PDF text layer present?                                              |
+|                                                                              |
+|   Yes -- PyMuPDF, 200+ chars --------+                                       |
+|                                      |                                       |
+|   No -- scan or photo                v                                       |
+|        |                    +--------------------+                           |
+|        v                    | Raw card text      |                           |
+|   EXTRACTION_MODE           | OCR skipped        |                           |
+|   cloud or local            +--------------------+                           |
+|        |                                ^                                    |
+|        +-- Cloud --> OCR.space ---------+                                    |
+|        |             200 DPI render,    |                                    |
+|        |             compressed under   |                                    |
+|        |             API size cap       |                                    |
+|        |                                |                                    |
+|        +-- Local / fallback --> EasyOCR-+                                    |
+|                                 + Tesseract fallback                         |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| LLM structured extraction: strict JSON schema                                |
+|                                                                              |
+|   Cloud ------------> Groq: openai/gpt-oss-120b, JSON mode ----+             |
+|                                                                |             |
+|   Local / fallback -> Ollama: qwen2.5:3b ----------------------+             |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Validation agent: deterministic guardrails                                   |
+|   Schema validation: typed fields, extras stripped, confidence clamped       |
+|   Time guardrails: 24-hour normalisation, AM/PM repair from source text      |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Board date-sheet table detected?                                             |
+|                                                                              |
+|   Yes -- real date-sheet evidence:                                           |
+|          Board rows validated: subjects, dates, shared reporting             |
+|          Decoy dates and junk rows rejected                                  |
+|                                                                              |
+|   No --- Single-exam plan:                                                   |
+|          Advertisement / DOB dates never become exam rows                    |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Instruction normalisation: fragments merged into complete sentences          |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| File deleted; raw OCR text never stored, length + hash only                  |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Human-in-the-loop review: Confirm screen                                     |
+|                                                                              |
+|   Single card -> Student corrects fields: centre, documents, times           |
+|                  PUT /confirm/{id}: ownership + field allowlist              |
+|                                                                              |
+|   Board card --> Checkbox subject list: uncheck optional subjects,           |
+|                  edit any row                                                |
+|                  POST /confirm/{id}/batch: one plan per subject,             |
+|                  shared group_id                                             |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Chronos planning agent                                                       |
+|   Server-side geocoding: India-only, PIN/state/locality agreement,           |
+|   trust-labelled pins                                                        |
+|   OSRM routing from current location, buffer-aware leave-by time             |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Exam plan saved: departure, arrival, reporting, documents, reminders         |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| Notification workflow: night-before, departure, leave-now, gate-closing      |
++------------------------------------------------------------------------------+
 ```
 
 ### System Architecture
 
-```mermaid
-flowchart LR
-    subgraph Client["CLIENT - React + Vite SPA"]
-        UI["Pages<br/>Home, Upload, Confirm, Success<br/>ExamDetail, Exams, Calendar<br/>DateSheet, Notifications, Profile"]
-        MAP["Leaflet route map<br/>OpenStreetMap tiles"]
-        SW["FCM service worker<br/>background web push"]
-        SDK["Firebase SDK<br/>Auth + Firestore listeners"]
-    end
-
-    subgraph API["API / ORCHESTRATION - FastAPI on Render"]
-        AUTH["Auth middleware<br/>Firebase Bearer token<br/>ownership checks, 404s"]
-        UP["POST /upload<br/>upload hardening"]
-        CONF["PUT /confirm/id<br/>POST /confirm/id/batch"]
-        GEO["POST /geocode<br/>rate-limited, cached"]
-        NOTIF["Notification engine<br/>APScheduler + cron trigger<br/>dedupe, quiet hours"]
-        HEALTH["GET /health"]
-    end
-
-    subgraph Agents["AI AGENTS / SERVICES"]
-        EXT["Extraction agent<br/>text layer, OCR, LLM"]
-        VAL["Validation agent<br/>schema + guardrails"]
-        CHR["Chronos planning agent<br/>geocoding, routing, ETA"]
-    end
-
-    subgraph Firebase["FIREBASE"]
-        FAUTH["Firebase Auth<br/>email + Google"]
-        FS[("Cloud Firestore<br/>exams, users,<br/>users/notifications")]
-        FCM["Cloud Messaging<br/>web push"]
-    end
-
-    subgraph External["EXTERNAL SERVICES - server-side only"]
-        OCR["OCR.space"]
-        GROQ["Groq LLM inference"]
-        NOM["Nominatim geocoding"]
-        OSRM["OSRM routing"]
-        GMAPS["Google Maps Directions<br/>ETA sampling, optional"]
-        LOCAL["Local fallback<br/>EasyOCR + Ollama"]
-    end
-
-    UI -->|"HTTPS + Bearer ID token"| AUTH
-    SDK -->|"owner-only rules"| FS
-    SDK --> FAUTH
-    MAP --> OSRM
-    AUTH --> UP
-    AUTH --> CONF
-    AUTH --> GEO
-    UP --> EXT
-    EXT --> OCR
-    EXT --> GROQ
-    EXT -.->|"fallback"| LOCAL
-    EXT --> VAL
-    VAL --> FS
-    CONF --> CHR
-    CHR --> NOM
-    CHR --> GMAPS
-    GEO --> NOM
-    CONF --> FS
-    NOTIF --> FS
-    NOTIF --> FCM
-    FCM --> SW
-    FS -->|"real-time listeners"| UI
+```text
++------------------------------------------------------------------------------+
+| CLIENT - React + Vite SPA                                                    |
+|                                                                              |
+|   Pages: Home, Upload, Confirm, Success, ExamDetail, Exams, Calendar,        |
+|          DateSheet, Notifications, Profile                                   |
+|   Leaflet route map: OpenStreetMap tiles ---------> OSRM routing             |
+|   FCM service worker: background web push                                    |
+|   Firebase SDK: Auth + Firestore listeners                                   |
++------------------------------------------------------------------------------+
+        | HTTPS + Bearer ID token       | owner-only rules / real-time
+        v                               v listeners
++------------------------------------------------------------------------------+
+| API / ORCHESTRATION - FastAPI on Render                                      |
+|                                                                              |
+|   Auth middleware: Firebase Bearer token, ownership checks, 404s             |
+|   POST /upload: upload hardening                                             |
+|   PUT /confirm/{id}  |  POST /confirm/{id}/batch                             |
+|   POST /geocode: rate-limited, cached                                        |
+|   Notification engine: APScheduler + cron trigger, dedupe, quiet hours       |
+|   GET /health                                                                |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| AI AGENTS / SERVICES                                                         |
+|                                                                              |
+|   Extraction agent: text layer, OCR, LLM                                     |
+|   Validation agent: schema + guardrails                                      |
+|   Chronos planning agent: geocoding, routing, ETA                            |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| FIREBASE                                                                     |
+|                                                                              |
+|   Firebase Auth: email + Google                                              |
+|   Cloud Firestore: exams, users, users/notifications                         |
+|   Cloud Messaging: web push ----------------> FCM service worker             |
++------------------------------------------------------------------------------+
+                                      |
+                                      v
++------------------------------------------------------------------------------+
+| EXTERNAL SERVICES - server-side only                                         |
+|                                                                              |
+|   OCR.space                         Nominatim geocoding                      |
+|   Groq LLM inference                OSRM routing                             |
+|   Google Maps Directions: ETA sampling, optional                             |
+|   Local fallback: EasyOCR + Ollama                                           |
+|                                                                              |
+|   Extraction agent ------> OCR.space, Groq LLM inference                     |
+|   Extraction agent - - -> Local fallback (EasyOCR + Ollama)                   |
+|   Chronos / /geocode ----> Nominatim geocoding                               |
+|   Chronos ---------------> Google Maps Directions                            |
+|   Validation / Confirm --> Cloud Firestore                                   |
+|   Notification engine ---> Cloud Firestore + Cloud Messaging                 |
++------------------------------------------------------------------------------+
 ```
 
 ## Tech Stack
