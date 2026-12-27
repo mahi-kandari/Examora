@@ -8,6 +8,7 @@ import re
 import os
 import io
 import logging
+from datetime import date as _date
 
 import fitz  # PyMuPDF - PDF text layer + rendering
 import requests
@@ -150,15 +151,95 @@ def normalize_required_documents(documents):
     return result[:12]
 
 
+
+# ---------- INSTRUCTION NORMALISATION ----------
+# Board cards often print one instruction as a sentence followed by a
+# comma list ("carry only a blue pen, pencil, eraser, scale, ...").
+# Models split that list into one-word "instructions". Merge fragments
+# back into the previous complete instruction deterministically.
+_INSTRUCTION_VERBS = {
+    "must", "carry", "bring", "wear", "report", "reach", "arrive",
+    "do", "not", "allowed", "permitted", "prohibited", "keep",
+    "ensure", "check", "show", "produce", "enter", "leave",
+    "switch", "avoid", "follow", "use", "write", "fill", "sign",
+}
+_INSTRUCTION_PRIORITY = re.compile(
+    r"gate|report|reach|arrive|admit card|identity|document|uniform|prohibited|not permitted|not allowed",
+    re.IGNORECASE,
+)
+
+
+def _is_instruction_fragment(item):
+    words = re.findall(r"[A-Za-z']+", item)
+    if not words:
+        return True
+    first = item.lstrip("-•* ").split(None, 1)[0] if item.strip() else ""
+    lowercase_start = first[:1].islower()
+    has_verb = any(word.lower() in _INSTRUCTION_VERBS for word in words)
+    # Short list items ("pencil", "geometry instruments") and lowercase
+    # continuations are fragments. A short complete order with a verb
+    # ("Wear school uniform.") stays its own instruction.
+    if lowercase_start and not has_verb:
+        return True
+    if len(words) < 4 and not has_verb:
+        return True
+    return False
+
+
+def normalize_instructions(instructions):
+    """Merge fragmented instructions into complete sentences.
+
+    Fragments (<4 words with no verb, or lowercase continuations) join
+    the previous instruction with commas. Duplicates drop, cap is 8,
+    and gate/reporting/document instructions survive the cap.
+    """
+    if isinstance(instructions, str):
+        raw = [instructions]
+    elif isinstance(instructions, list):
+        raw = [item for item in instructions if isinstance(item, str)]
+    else:
+        return instructions
+    merged = []
+    for item in raw:
+        cleaned = re.sub(r"\s+", " ", item).strip(" -•*")
+        if not cleaned:
+            continue
+        if merged and _is_instruction_fragment(cleaned):
+            fragment = cleaned.rstrip(".")
+            previous = merged[-1].rstrip()
+            if re.match(r"(?i)^(and|or|with|in|on|at|to|for)\b", fragment):
+                merged[-1] = previous.rstrip(".") + " " + fragment + "."
+            else:
+                merged[-1] = previous.rstrip(".") + ", " + fragment + "."
+        else:
+            merged.append(cleaned)
+    deduped = []
+    seen = set()
+    for item in merged:
+        key = re.sub(r"[^a-z0-9]+", " ", item.lower()).strip()
+        if key and key not in seen:
+            seen.add(key)
+            deduped.append(item)
+    if len(deduped) > 8:
+        priority = [i for i, item in enumerate(deduped) if _INSTRUCTION_PRIORITY.search(item)]
+        keep = set(priority[:8])
+        for i in range(len(deduped)):
+            if len(keep) >= 8:
+                break
+            keep.add(i)
+        deduped = [item for i, item in enumerate(deduped) if i in sorted(keep)]
+    return deduped[:8]
+
+
 # ---------- LLM OUTPUT VALIDATION ----------
-# The model must return exactly these 9 keys. Anything else is stripped,
+# The model must return exactly these 10 keys. Anything else is stripped,
 # types are validated/coerced, and every string/list is length-capped, so
 # a prompt-injected or malfunctioning model cannot smuggle extra fields
 # (userId, status, ...) or unbounded text into Firestore.
 EXTRACTED_KEYS = [
     'exam_title', 'exam_date', 'exam_start_time', 'reporting_time',
     'center', 'gate_details', 'required_documents',
-    'extracted_instructions', 'ocr_confidence',
+    'extracted_instructions', 'ocr_confidence', 'exams',
 ]
 _STRING_LIMITS = {
     'exam_title': 200,
@@ -171,7 +252,7 @@ _STRING_LIMITS = {
 _LIST_LIMITS = {
     # field -> (max items, max chars per item)
     'required_documents': (12, 200),
-    'extracted_instructions': (12, 500),
+    'extracted_instructions': (24, 500),
 }
 MAX_PDF_PAGES = 10
 
@@ -385,8 +466,253 @@ def _clean_confidence(value):
     return max(0.0, min(1.0, value))
 
 
+MAX_BOARD_EXAM_ROWS = 20
+
+def _clean_exam_date(value):
+    """Normalise a board-row date to YYYY-MM-DD, or None."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    match = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})$", text)
+    if match:
+        year, month, day = (int(match.group(i)) for i in (1, 2, 3))
+    else:
+        match = re.match(r"^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$", text)
+        if not match:
+            return None
+        day, month, year = (int(match.group(i)) for i in (1, 2, 3))
+    try:
+        return _date(year, month, day).isoformat()
+    except ValueError:
+        return None
+
+
+
+_SUBJECT_STOPWORDS = {
+    "and", "the", "date", "time", "post", "code", "roll", "number", "no",
+    "exam", "examination", "candidate", "name", "dob", "birth",
+    "advertisement", "advt", "dated", "issued", "application",
+    "registration", "centre", "center", "reporting", "gate", "closing",
+    "subject", "subjects", "day", "shift", "morning", "evening",
+}
+_SUBJECT_REJECT_PHRASES = re.compile(
+    r"\b(?:post\s*code|advertisement|advt\.?|date\s*of\s*birth|d\.?o\.?b\.?|"
+    r"roll\s*(?:no|number)|registration|application|reporting\s*time|"
+    r"gate\s*closing|date\s*and\s*time)\b",
+    re.IGNORECASE,
+)
+_BOARD_EVIDENCE = re.compile(
+    r"\b(?:date\s*sheet|datesheet|subject\s*(?:code|name)|"
+    r"day\s*and\s*date|date\s*and\s*day)\b",
+    re.IGNORECASE,
+)
+_EXCLUDED_DATE_LABEL = re.compile(
+    r"\b(?:d\.?o\.?b\.?|date\s*of\s*birth|advertisement|advt\.?|dated|"
+    r"issued|issue\s*date|application|applied|registration\s*date|"
+    r"notification)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_plausible_subject(subject):
+    """A board subject is a real subject name, never card furniture.
+
+    Rejects stopword-only fragments ("and"), code-only values,
+    and labels such as "Post Code 17" that a generic date scan
+    can mistake for a subject row on single-exam cards.
+    """
+    if not subject or not isinstance(subject, str):
+        return False
+    text = re.sub(r"\s+", " ", subject).strip(" -–—|:,")
+    if len(re.sub(r"[^A-Za-z]", "", text)) < 3:
+        return False
+    if _SUBJECT_REJECT_PHRASES.search(text):
+        return False
+    words = re.findall(r"[A-Za-z]+", text.lower())
+    if not words:
+        return False
+    meaningful = [w for w in words if w not in _SUBJECT_STOPWORDS]
+    if not meaningful or sum(len(w) for w in meaningful) < 3:
+        return False
+    # Mostly digits/codes is not a subject name.
+    if len(re.findall(r"\d", text)) > len(re.sub(r"[^A-Za-z]", "", text)):
+        return False
+    return True
+
+
+def _has_board_evidence(raw_text):
+    return bool(raw_text and _BOARD_EVIDENCE.search(raw_text))
+
+
+def validate_exam_rows(value, explicit_board=False):
+    """Validate optional board date-sheet rows from the LLM.
+
+    Each row is exactly {subject, date, start_time, reporting_time}
+    with 24-hour times. Rows are capped, de-duplicated on
+    subject+date, and sorted by date. Fewer than two valid rows is
+    not a board card, so it collapses to an empty list and the
+    single-exam path stays in charge.
+    """
+    if not isinstance(value, list):
+        return []
+    rows = []
+    seen = set()
+    for item in value[:MAX_BOARD_EXAM_ROWS * 2]:
+        if not isinstance(item, dict):
+            continue
+        subject = _clean_string(
+            item.get("subject") or item.get("title") or item.get("exam_title"), 200
+        )
+        exam_date = _clean_exam_date(item.get("date") or item.get("exam_date"))
+        if not subject or not exam_date or not _is_plausible_subject(subject):
+            continue
+        key = (subject.lower(), exam_date)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({
+            "subject": subject,
+            "date": exam_date,
+            "start_time": normalize_time_24h(item.get("start_time") or item.get("exam_start_time")),
+            "reporting_time": normalize_time_24h(item.get("reporting_time")),
+        })
+        if len(rows) >= MAX_BOARD_EXAM_ROWS:
+            break
+    rows.sort(key=lambda row: (row["date"], row["start_time"] or "", row["subject"].lower()))
+    if len(rows) < 2:
+        return []
+    # Multi-exam means distinct subjects in one exam window.
+    # Dates years apart are advertisement/DOB artefacts, not a
+    # board table (unless the card explicitly says date sheet).
+    if len({row["subject"].lower() for row in rows}) < 2:
+        return []
+    if not explicit_board:
+        first = _date.fromisoformat(rows[0]["date"])
+        last = _date.fromisoformat(rows[-1]["date"])
+        if (last - first).days > 120:
+            return []
+    return rows
+
+
+_MONTHS = {name: index + 1 for index, name in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+)}
+_BOARD_DATE_RE = re.compile(
+    r"\b(?:(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})"
+    r"|(\d{4})-(\d{1,2})-(\d{1,2})"
+    r"|(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4}))\b",
+    re.IGNORECASE,
+)
+_BOARD_SKIP = re.compile(
+    r"\b(?:date\s*sheet|admit\s*card|hall\s*ticket|roll\s*(?:no|number)|"
+    r"candidate|centre|center|reporting|gate|instructions?|subject\s*code)\b",
+    re.IGNORECASE,
+)
+
+
+def parse_board_rows_from_text(raw_text):
+    """Deterministic fallback for CBSE/board date-sheet tables.
+
+    Board cards list one subject per line/row with its date. When the
+    LLM misses the table (common with the small local model), recover
+    rows directly: a line carrying a date plus a plausible subject.
+    Only 2+ distinct subject+date rows count, so an ordinary
+    single-exam card never becomes multi-exam by accident.
+    """
+    if not raw_text:
+        return []
+    rows = []
+    for raw_line in raw_text.splitlines():
+        line = re.sub(r"\s+", " ", raw_line).strip(" |\t")
+        if len(line) < 8:
+            continue
+        match = _BOARD_DATE_RE.search(line)
+        if not match:
+            continue
+        # Never treat DOB / advertisement / issue / application
+        # dates as exam rows.
+        if _EXCLUDED_DATE_LABEL.search(line[:match.end()]):
+            continue
+        if match.group(1):
+            exam_date = _clean_exam_date(
+                f"{match.group(3)}-{int(match.group(2)):02d}-{int(match.group(1)):02d}"
+            )
+        elif match.group(4):
+            exam_date = _clean_exam_date(
+                f"{match.group(4)}-{int(match.group(5)):02d}-{int(match.group(6)):02d}"
+            )
+        else:
+            exam_date = _clean_exam_date(
+                f"{match.group(9)}-{_MONTHS[match.group(8).lower()[:3]]:02d}-{int(match.group(7)):02d}"
+            )
+        if not exam_date:
+            continue
+        # Subject = the line with date, times, weekday and table
+        # furniture removed. Prefer text after the date (typical
+        # "15-02-2027 Monday English Core" layout), else before it.
+        after = line[match.end():].strip(" -–—|:,")
+        before = line[:match.start()].strip(" -–—|:,")
+        subject = after if len(re.sub(r"[^A-Za-z]", "", after)) >= 3 else before
+        subject = re.sub(
+            r"\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|"
+            r"Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b", " ", subject, flags=re.IGNORECASE,
+        )
+        subject = re.sub(r"\b\d{1,2}[:.]\d{2}\s*(?:[AP]M)?\b", " ", subject, flags=re.IGNORECASE)
+        subject = re.sub(r"^\d{1,4}\s+", "", subject)  # subject code column
+        subject = re.sub(r"\s+", " ", subject).strip(" -–—|:,")
+        if _BOARD_SKIP.search(subject) or not _is_plausible_subject(subject):
+            continue
+        if len(subject) > 80:
+            continue
+        time_match = re.search(r"\b(\d{1,2}[:.]\d{2}\s*[AP]M)\b", line, re.IGNORECASE)
+        rows.append({
+            "subject": subject,
+            "date": exam_date,
+            "start_time": normalize_time_24h(time_match.group(1)) if time_match else None,
+            "reporting_time": None,
+        })
+    explicit = _has_board_evidence(raw_text)
+    validated = validate_exam_rows(rows, explicit_board=explicit)
+    # Deterministic fallback only with board evidence, or a
+    # clear table of 3+ plausible subject rows. Generic dates
+    # on a single-exam card must never invent a board card.
+    if not explicit and len(validated) < 3:
+        return []
+    return validated
+
+
+def repair_board_rows(data, raw_text):
+    """Fill/merge board rows and repair each row's meridiem.
+
+    LLM rows win; the deterministic table parser only fills in when
+    the LLM found fewer than two. Shared reporting/start times fill
+    row gaps, and a row time that is exactly 12 hours behind the
+    shared afternoon time gets its dropped PM restored.
+    """
+    rows = validate_exam_rows(
+        data.get("exams") or [], explicit_board=_has_board_evidence(raw_text)
+    )
+    if len(rows) < 2:
+        rows = parse_board_rows_from_text(raw_text)
+    shared_start = data.get("exam_start_time")
+    shared_reporting = data.get("reporting_time")
+    for row in rows:
+        for key, shared in (("start_time", shared_start), ("reporting_time", shared_reporting)):
+            value = row.get(key)
+            if not value and shared:
+                row[key] = shared
+            elif value and shared:
+                hour = int(value[:2]); shared_hour = int(shared[:2])
+                if shared_hour >= 12 and hour == shared_hour - 12:
+                    row[key] = f"{hour + 12:02d}:{value[3:]}"
+    data["exams"] = rows if len(rows) >= 2 else []
+    if data["exams"]:
+        logger.info("Board date-sheet card: %d exam rows detected.", len(data["exams"]))
+    return data
+
+
 def validate_extracted_data(data):
-    """Return a dict with exactly the 9 known keys, validated/coerced."""
+    """Return a dict with exactly the 10 known keys, validated/coerced."""
     if not isinstance(data, dict):
         data = {}
     clean = {}
@@ -401,8 +727,14 @@ def validate_extracted_data(data):
         elif key in _LIST_LIMITS:
             max_items, max_chars = _LIST_LIMITS[key]
             clean[key] = _clean_string_list(value, max_items, max_chars)
+        elif key == "exams":
+            clean[key] = validate_exam_rows(value)
         else:  # ocr_confidence
             clean[key] = _clean_confidence(value)
+    if clean.get("extracted_instructions") is not None:
+        clean["extracted_instructions"] = normalize_instructions(
+            clean["extracted_instructions"]
+        )
     # Gate details: rewrite any embedded 12-hour time to 24-hour so
     # "Gate closes at 2:40 PM" is stored as "Gate closes at 14:40".
     gate = clean.get("gate_details")
@@ -667,7 +999,7 @@ class ExamExtractor:
     # ---------- LLM STRUCTURED EXTRACTION ----------
     def parse_to_json(self, raw_text):
         """
-        Structures raw text into the exact 9-field schema.
+        Structures raw text into the exact 10-field schema.
         Groq when cloud mode + key (fallback: local Ollama qwen2.5:3b).
         Output always passes the same Phase 1 validator either way.
         """
@@ -681,7 +1013,7 @@ The key "center" must have a STRING value, like this:
 "center": "JAI ARIHANT GROUP OF INSTITUTIONS, BARELLIY ROAD, HALDUCHAUR HALDWANI UTTARAKHAND-263142"
 
 Your JSON keys must be exactly these:
-exam_title, exam_date, exam_start_time, reporting_time, center, gate_details, required_documents, extracted_instructions, ocr_confidence
+exam_title, exam_date, exam_start_time, reporting_time, center, gate_details, required_documents, extracted_instructions, ocr_confidence, exams
 
 PARSING RULES (Follow strictly):
 
@@ -714,14 +1046,25 @@ If only one ID is named, write "Original photo ID: Aadhaar Card".
 Distinct mandatory items stay as separate entries. No duplicates. Maximum 12 entries.
 Reject: roll number, application number, signature.
 
-8. extracted_instructions: Maximum 6 instructions.
-Create short exam-day instructions summary points for students. Do NOT copy admit card paragraphs.Convert into simple actions.
+8. extracted_instructions: Maximum 8 instructions.
+Create short exam-day instructions summary points for students. Do NOT copy admit card paragraphs. Convert into simple actions.
+EACH instruction must be ONE complete, meaningful sentence. NEVER split a comma list into separate entries: "carry only a blue pen, pencil, eraser, scale, sharpener, geometry instruments, colours, brushes" is ONE instruction, not eight. One-word or lowercase fragments ("pencil", "eraser") are never valid instructions.
 Use: "You must..." , "Carry..." , "Do not..." 
 Include only: reporting time, gate closing, required items,  prohibited items, dress rules, important exam rules
 Example: "You shall not be permitted after gate closing", "You must reach the centre before {gate closing time}. Entry is not allowed after gate closing."
 Remove: legal text, page details, eligibility text, generic warnings, word "Candidates". "The Admit Card is provisional, subject to satisfying the eligibility conditions as given in the Prospectus/Information Bulletin","Candidates are advised to verify the location of the test venue, a day in advance so that they do not face any problem on the day of the test"
 
-9. ocr_confidence: 0.95 if clear text, 0.85 if some noise, 0.70 if heavy noise.
+9. exams (BOARD DATE-SHEET CARDS ONLY): CBSE/ICSE/state-board admit cards often list a TABLE of many subject exams on one card, sharing one centre and reporting time. If the card contains a date-sheet table with 2 or more subject rows, return "exams" as a list with one object per row:
+{"subject": "English Core", "date": "2027-02-15", "start_time": "10:30", "reporting_time": "09:30"}
+- subject: subject name only (include subject code only if printed with the name).
+- date: that row's date as YYYY-MM-DD.
+- start_time/reporting_time: 24-hour "HH:MM" for that row; use the shared card time when the table has one common time; null if truly unknown. NEVER drop PM.
+- Include EVERY table row, including optional subjects; the student unchecks subjects they do not have.
+- For an ordinary single-exam card, return "exams": [].
+- NEVER use date of birth, advertisement/notification date, issue date, or application date as an exam row, and never return labels like "Post Code" or fragments like "and" as subjects. Only real subject names from an actual subject table count.
+- The flat fields above still describe the FIRST/next exam and the shared centre/documents.
+
+10. ocr_confidence: 0.95 if clear text, 0.85 if some noise, 0.70 if heavy noise.
 
 OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
 """
@@ -744,12 +1087,15 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
 
     @staticmethod
     def _finalize_parsed(data, raw_text=""):
-        # Exactly the 9 known keys, types validated/coerced, extra
+        # Exactly the 10 known keys, types validated/coerced, extra
         # keys stripped, strings/lists capped (see validator above).
         data = validate_extracted_data(data)
         # The card's own labelled AM/PM times beat the LLM: repairs a
         # dropped PM before anything is stored or planned from.
         data = repair_times_from_source(data, raw_text)
+        # Board date-sheet table: validate/merge rows, repair row
+        # meridiems, deterministic table parse if the LLM missed it.
+        data = repair_board_rows(data, raw_text)
         # Collapse ID alternatives ("Aadhaar OR Driving Licence") into
         # one checklist item even if the model expanded them.
         if data.get('required_documents') is not None:

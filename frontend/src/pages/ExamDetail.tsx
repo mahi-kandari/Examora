@@ -34,6 +34,7 @@ import { ChronosVisualization } from "../components/ChronosVisualization";
 import { ExamRouteMap } from "../components/ExamRouteMap";
 import { useTravelAssessment } from "../utils/travelDistance";
 import { normalizeDocuments } from "../utils/documents";
+import { normalizeInstructions } from "../utils/instructions";
 import TimeWheelPicker, {
   formatWheelTime,
   minutesToWheelTime,
@@ -208,7 +209,7 @@ const ExamDetail: React.FC = () => {
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(centreAddress)}`
     : null;
   const documents = useMemo(() => normalizeDocuments(exam?.required_documents), [exam?.required_documents]);
-  const instructions = useMemo(() => toList(exam?.extracted_instructions), [exam?.extracted_instructions]);
+  const instructions = useMemo(() => normalizeInstructions(exam?.extracted_instructions), [exam?.extracted_instructions]);
   const examDate = parseExamDate(exam?.exam_date);
   const completed = exam?.completed === true || Boolean(examDate && isExamCompleted(exam?.exam_date));
   const isDateSheet = exam?.source === "date-sheet";

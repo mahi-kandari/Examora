@@ -79,3 +79,15 @@ export async function deleteExam(id) {
 		throw new Error(error.message || 'Failed to delete exam', { cause: error });
 	}
 }
+
+export async function confirmBoardExams(id, editedFields, exams) {
+  const response = await api.post(
+    `/confirm/${id}/batch`,
+    {
+      corrected_fields: editedFields,
+      exams,
+    },
+    { timeout: 60000 }
+  );
+  return response.data; // { group_id, exam_ids, count, next_exam_id }
+}

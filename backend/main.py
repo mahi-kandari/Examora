@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import threading
+import uuid
 from pathlib import Path
 
 try:
@@ -30,7 +31,7 @@ import firebase_admin
 from firebase_admin import auth as firebase_auth
 from firebase_admin import credentials, firestore
 
-from backend.core import ExamExtractor
+from backend.core import ExamExtractor, normalize_time_24h
 from backend.chronos import (
     LONG_TRAVEL_MINUTES,
     assess_long_distance,
@@ -417,7 +418,7 @@ def _generate_static_traffic_data(
 _EXTRACTED_FIELDS = {
     "exam_title", "exam_date", "exam_start_time", "reporting_time",
     "center", "gate_details", "required_documents",
-    "extracted_instructions", "ocr_confidence", "confidence",
+    "extracted_instructions", "ocr_confidence", "confidence", "exams",
     "raw_ocr_text_length", "raw_ocr_text_sha256",
 }
 
@@ -539,28 +540,12 @@ async def upload_exam(
     return {"id": doc_ref.id}
 
 
-@app.put("/confirm/{exam_id}")
-def confirm_exam(exam_id: str, payload: ConfirmationUpdate, request: Request):
-    if exams_collection is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Firestore is not configured. Set FIREBASE_CREDENTIALS and restart the backend.",
-        )
+def _apply_confirmation(doc_ref, existing_data, corrected_fields, origin, exam_id):
+    """Travel plan + persistence for one confirmed exam.
 
-    # Authenticate and rate-limit before touching Firestore.
-    user_id = _require_authenticated_user(request)["uid"]
-    _enforce_rate_limit("confirm", user_id)
-    # Allowlist + type/length validation; server-owned fields sent by the
-    # client (userId, status, ...) are stripped, never persisted.
-    corrected_fields, origin = _validate_corrected_fields(payload.corrected_fields or {})
-
-    doc_ref = exams_collection.document(exam_id)
-    snapshot = doc_ref.get()
-    existing_data = (snapshot.to_dict() or {}) if snapshot.exists else {}
-    # Missing and someone else's exam look identical: 404, no leaking.
-    if not snapshot.exists or existing_data.get("userId") != user_id:
-        raise HTTPException(status_code=404, detail="Exam not found")
-
+    Shared by the single-exam confirm endpoint and board date-sheet
+    batch confirm, so every subject gets the same Chronos plan.
+    """
     update_data = dict(corrected_fields)
     update_data["confirmation_status"] = True
     update_data["corrected_data"] = dict(update_data)
@@ -716,7 +701,149 @@ def confirm_exam(exam_id: str, payload: ConfirmationUpdate, request: Request):
     updated_snapshot = doc_ref.get()
     updated_data = updated_snapshot.to_dict() or {}
 
-    return _serialize_doc(updated_snapshot.id, updated_data)
+    return updated_data
+
+@app.put("/confirm/{exam_id}")
+def confirm_exam(exam_id: str, payload: ConfirmationUpdate, request: Request):
+    if exams_collection is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Firestore is not configured. Set FIREBASE_CREDENTIALS and restart the backend.",
+        )
+
+    # Authenticate and rate-limit before touching Firestore.
+    user_id = _require_authenticated_user(request)["uid"]
+    _enforce_rate_limit("confirm", user_id)
+    # Allowlist + type/length validation; server-owned fields sent by the
+    # client (userId, status, ...) are stripped, never persisted.
+    corrected_fields, origin = _validate_corrected_fields(payload.corrected_fields or {})
+
+    doc_ref = exams_collection.document(exam_id)
+    snapshot = doc_ref.get()
+    existing_data = (snapshot.to_dict() or {}) if snapshot.exists else {}
+    # Missing and someone else's exam look identical: 404, no leaking.
+    if not snapshot.exists or existing_data.get("userId") != user_id:
+        raise HTTPException(status_code=404, detail="Exam not found")
+
+    updated_data = _apply_confirmation(doc_ref, existing_data, corrected_fields, origin, exam_id)
+    return _serialize_doc(exam_id, updated_data)
+
+class BatchConfirmationUpdate(BaseModel):
+    corrected_fields: dict[str, Any]
+    exams: list[dict[str, Any]]
+
+
+def _validate_board_rows(raw: Any) -> list[dict[str, Any]]:
+    """Checked board rows from the client: 1-20, typed, 24-hour."""
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 20:
+        raise HTTPException(status_code=422, detail="exams must contain 1 to 20 rows")
+    rows: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            raise HTTPException(status_code=422, detail="each exam row must be an object")
+        subject = item.get("subject") or item.get("title") or item.get("exam_title")
+        exam_date = item.get("date") or item.get("exam_date")
+        if not isinstance(subject, str) or not subject.strip() or len(subject.strip()) > 200:
+            raise HTTPException(status_code=422, detail="each exam row needs a subject")
+        if not isinstance(exam_date, str):
+            raise HTTPException(status_code=422, detail="each exam row needs a date")
+        try:
+            parsed_date = datetime.strptime(exam_date.strip(), "%Y-%m-%d").date().isoformat()
+        except ValueError:
+            raise HTTPException(status_code=422, detail="exam row date must be YYYY-MM-DD")
+        start_time = item.get("start_time") or item.get("exam_start_time")
+        reporting_time = item.get("reporting_time")
+        for label, value in (("start_time", start_time), ("reporting_time", reporting_time)):
+            if value is not None and normalize_time_24h(value) is None:
+                raise HTTPException(status_code=422, detail=f"exam row {label} is invalid")
+        key = (subject.strip().lower(), parsed_date)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({
+            "subject": subject.strip(),
+            "date": parsed_date,
+            "start_time": normalize_time_24h(start_time),
+            "reporting_time": normalize_time_24h(reporting_time),
+        })
+    if not rows:
+        raise HTTPException(status_code=422, detail="exams must contain 1 to 20 rows")
+    rows.sort(key=lambda row: (row["date"], row["start_time"] or "", row["subject"].lower()))
+    return rows
+
+
+@app.post("/confirm/{exam_id}/batch")
+def confirm_board_exams(exam_id: str, payload: BatchConfirmationUpdate, request: Request):
+    """Save a board date-sheet card as one exam plan per subject.
+
+    The uploaded doc becomes the earliest checked exam; every other
+    checked row gets its own doc. All share centre/documents/
+    instructions and a group_id, and each runs the same travel-plan
+    confirmation as a single exam. Ownership and the corrected-fields
+    allowlist are identical to PUT /confirm/{exam_id}.
+    """
+    if exams_collection is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Firestore is not configured. Set FIREBASE_CREDENTIALS and restart the backend.",
+        )
+    user_id = _require_authenticated_user(request)["uid"]
+    _enforce_rate_limit("confirm", user_id)
+    corrected_fields, origin = _validate_corrected_fields(payload.corrected_fields or {})
+    rows = _validate_board_rows(payload.exams)
+
+    doc_ref = exams_collection.document(exam_id)
+    snapshot = doc_ref.get()
+    existing_data = (snapshot.to_dict() or {}) if snapshot.exists else {}
+    if not snapshot.exists or existing_data.get("userId") != user_id:
+        raise HTTPException(status_code=404, detail="Exam not found")
+
+    group_id = uuid.uuid4().hex
+    exam_ids: list[str] = []
+    for index, row in enumerate(rows):
+        row_fields = dict(corrected_fields)
+        row_fields["exam_title"] = row["subject"]
+        row_fields["exam_date"] = row["date"]
+        if row["start_time"]:
+            row_fields["exam_start_time"] = row["start_time"]
+        if row["reporting_time"]:
+            row_fields["reporting_time"] = row["reporting_time"]
+        if index == 0:
+            target_ref, target_existing = doc_ref, existing_data
+        else:
+            target_ref = exams_collection.document()
+            target_existing = {
+                "userId": user_id,
+                "status": "completed",
+                "confirmation_status": False,
+                "filename": existing_data.get("filename"),
+                "upload_timestamp": existing_data.get("upload_timestamp"),
+                "center": existing_data.get("center"),
+                "gate_details": existing_data.get("gate_details"),
+                "required_documents": existing_data.get("required_documents"),
+                "extracted_instructions": existing_data.get("extracted_instructions"),
+                "ocr_confidence": existing_data.get("ocr_confidence"),
+                "confidence": existing_data.get("confidence"),
+                "exams": rows,
+            }
+            target_ref.set(target_existing)
+        updated = _apply_confirmation(
+            target_ref, target_existing, row_fields, origin, target_ref.id
+        )
+        target_ref.update({
+            "source": "board-date-sheet",
+            "group_id": group_id,
+            "exams": rows,
+        })
+        exam_ids.append(target_ref.id)
+    logger.info("Board batch confirm %s: %d exams, group %s", exam_id, len(exam_ids), group_id)
+    return {
+        "group_id": group_id,
+        "exam_ids": exam_ids,
+        "count": len(exam_ids),
+        "next_exam_id": exam_ids[0],
+    }
 
 
 class GeocodeOrigin(BaseModel):

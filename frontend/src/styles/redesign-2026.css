@@ -2106,3 +2106,20 @@ textarea.examora-field__input--multiline {
   font: inherit;
   -webkit-overflow-scrolling: touch;
 }
+
+/* Board date-sheet (CBSE) multi-exam review */
+.examora-board-rows{margin:28px 0 8px}
+.examora-board-rows h2{margin:0;font-size:21px;letter-spacing:-.02em;color:var(--ex-ink)}
+.examora-board-rows__hint{margin:6px 0 4px;font-size:14px;color:var(--ex-muted)}
+.examora-board-row{display:flex;gap:12px;padding:18px 0;border-bottom:1px solid var(--ex-hairline)}
+.examora-board-row.is-unchecked{opacity:.45}
+.examora-board-row__check{display:flex;flex-direction:column;align-items:center;gap:8px;flex:0 0 40px;padding-top:4px;cursor:pointer}
+.examora-board-row__check input{width:24px;height:24px;accent-color:#111114;cursor:pointer}
+.examora-board-row__check span{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--ex-lavender);font-size:13px;font-weight:700;color:var(--ex-ink)}
+.examora-board-row__fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.examora-board-row__fields label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--ex-ink)}
+.examora-board-row__fields input{width:100%;box-sizing:border-box;min-height:52px;border:1.5px solid transparent;border-radius:16px;background:var(--ex-field);color:var(--ex-ink);font:inherit;font-size:16px;padding:0 14px}
+.examora-board-row__fields input:focus{border-color:var(--ex-ink);background:#fff;outline:none}
+.examora-board-row__pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media (max-width:380px){.examora-board-row__pair{grid-template-columns:minmax(0,1fr)}}
+.examora-board-saved{margin:14px auto 0;max-width:460px;padding:14px 18px;border-radius:18px;background:var(--ex-mint);font-size:14.5px;line-height:1.55;color:var(--ex-ink)}

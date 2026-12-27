@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { doc, getDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
 import { AlertCircle, ArrowLeft, Check, MapPin } from "lucide-react";
 import Screen from "../components/Screen";
 import clayBackpack from "../assets/brand/clay-backpack.webp";
@@ -11,8 +11,9 @@ import {
   TextField,
 } from "../components/design/DesignSystem";
 import { auth, db } from "../services/firebase";
-import { confirmExam } from "../services/exam";
+import { confirmBoardExams, confirmExam } from "../services/exam";
 import { normalizeDocuments } from "../utils/documents";
+import { normalizeInstructions } from "../utils/instructions";
 
 const STORED_ORIGIN_KEY = "examora_user_origin";
 const STORED_LOCATION_PERMISSION_KEY = "examora_location_permission";
@@ -45,11 +46,85 @@ const fieldConfig: FieldConfig[] = [
   { key: "center_address", label: "Centre address", confidenceKey: "center", multiline: true },
   { key: "gate_details", label: "Gate details", confidenceKey: "gate_details", multiline: true },
   { key: "required_documents", label: "Required documents", confidenceKey: "required_documents", hint: "Separate items with commas; write alternatives with or, e.g. Aadhaar Card or Driving License", multiline: true },
-  { key: "instructions", label: "Exam-day instructions", confidenceKey: "extracted_instructions", hint: "Separate instructions with commas", multiline: true },
+  { key: "instructions", label: "Exam-day instructions", confidenceKey: "extracted_instructions", hint: "One instruction per line", multiline: true },
 ];
 
 type FormValues = Record<FieldKey, string>;
 type LocationStatus = "idle" | "requesting" | "shared" | "unavailable";
+
+interface BoardRow {
+  key: string;
+  subject: string;
+  date: string; // DD-MM-YYYY display
+  start_time: string;
+  reporting_time: string;
+  checked: boolean;
+}
+
+function deriveBoardRows(data: Record<string, unknown>): BoardRow[] {
+  const raw = Array.isArray(data.exams) ? data.exams : [];
+  const rows = raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map((item, index) => ({
+      key: `board-${index}`,
+      subject: asText(item.subject || item.title || item.exam_title),
+      date: toDisplayDate(asText(item.date || item.exam_date)),
+      start_time: asText(item.start_time || item.exam_start_time),
+      reporting_time: asText(item.reporting_time),
+      checked: true,
+    }))
+    .filter((row) => row.subject && row.date);
+  return rows.length >= 2 ? rows : [];
+}
+
+// Default reminders for every saved board exam (Success creates them
+// for the displayed next exam; siblings get the same night-before +
+// leave reminders here so no subject is left without nudges).
+async function setBoardDefaultReminders(examIds: string[]): Promise<void> {
+  const pad = (part: number) => String(part).padStart(2, "0");
+  const localIso = (when: Date) =>
+    `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`
+    + `T${pad(when.getHours())}:${pad(when.getMinutes())}:00`;
+  const display = (minutes: number) => {
+    const hour24 = Math.floor(minutes / 60);
+    const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    return `${hour}:${pad(minutes % 60)} ${hour24 >= 12 ? "PM" : "AM"}`;
+  };
+  await Promise.allSettled(examIds.map(async (examId) => {
+    const snapshot = await getDoc(doc(db, "exams", examId));
+    if (!snapshot.exists()) return;
+    const exam = snapshot.data() as Record<string, unknown>;
+    if (exam.default_reminders_set || (Array.isArray(exam.reminders) && exam.reminders.length > 0)) return;
+    const match = asText(exam.exam_date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return;
+    const examDate = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    const now = new Date();
+    const createdAt = now.toISOString();
+    const defaults: { label: string; time: string; created_at: string; scheduled_at: string }[] = [];
+    const nightBefore = new Date(examDate);
+    nightBefore.setDate(nightBefore.getDate() - 1);
+    nightBefore.setHours(20, 0, 0, 0);
+    if (nightBefore > now) {
+      defaults.push({ label: "Night before: check your documents", time: "8:00 PM", created_at: createdAt, scheduled_at: localIso(nightBefore) });
+    }
+    const leaveText = asText(exam.safe_departure_time) || asText(exam.reporting_time);
+    const leaveMatch = leaveText.match(/^(\d{1,2}):(\d{2})/);
+    if (leaveMatch) {
+      let leaveMinutes = Number(leaveMatch[1]) * 60 + Number(leaveMatch[2]);
+      if (!exam.safe_departure_time) leaveMinutes = Math.max(0, leaveMinutes - 60);
+      const leaveAt = new Date(examDate.getTime() + leaveMinutes * 60_000);
+      if (leaveAt > now) {
+        defaults.push({ label: "Time to leave for your exam", time: display(leaveMinutes), created_at: createdAt, scheduled_at: localIso(leaveAt) });
+      }
+    }
+    if (defaults.length > 0) {
+      await updateDoc(doc(db, "exams", examId), {
+        reminders: arrayUnion(...defaults),
+        default_reminders_set: true,
+      });
+    }
+  }));
+}
 
 function asText(value: unknown): string {
   if (Array.isArray(value)) return value.map(asText).filter(Boolean).join(", ");
@@ -68,7 +143,7 @@ function deriveFieldData(data: Record<string, unknown>): FormValues {
     center_address: asText(data.center_address) || addressParts.join(",").trim(),
     gate_details: asText(data.gate_details),
     required_documents: normalizeDocuments(data.required_documents).join(", "),
-    instructions: asText(data.extracted_instructions || data.instructions),
+    instructions: normalizeInstructions(data.extracted_instructions || data.instructions).join("\n"),
   };
 }
 
@@ -111,6 +186,7 @@ const Confirm: React.FC = () => {
   const [origin, setOrigin] = useState<string | null>(null);
   const [usingSavedLocation, setUsingSavedLocation] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [boardRows, setBoardRows] = useState<BoardRow[]>([]);
 
   const loadExam = useCallback(async () => {
     if (!id) {
@@ -134,6 +210,7 @@ const Confirm: React.FC = () => {
       derived.exam_date = toDisplayDate(derived.exam_date);
       setValues(derived);
       setConfidenceMap(getConfidenceMap(data));
+      setBoardRows(deriveBoardRows(data));
     } catch (cause) {
       console.error("Failed to load extracted exam details:", cause);
       setLoadError(cause instanceof Error
@@ -230,12 +307,32 @@ const Confirm: React.FC = () => {
         exam_start_time: values.exam_start_time.trim(),
         exam_date: toISODate(values.exam_date.trim()),
         required_documents: normalizeDocuments(toList(requiredDocuments)),
-        extracted_instructions: toList(instructions),
+        extracted_instructions: normalizeInstructions(instructions),
         origin: locationStatus === "shared" ? origin : null,
         location_permission: locationStatus === "shared" && origin ? "granted" : "denied",
         location_shared: locationStatus === "shared" && Boolean(origin),
       };
 
+      if (boardRows.length >= 2) {
+        const checkedRows = boardRows.filter((row) => row.checked);
+        if (checkedRows.length === 0) {
+          setError("Select at least one exam to save.");
+          return;
+        }
+        const result = await confirmBoardExams(
+          id,
+          editedFields,
+          checkedRows.map((row) => ({
+            subject: row.subject.trim(),
+            date: toISODate(row.date.trim()),
+            start_time: row.start_time.trim() || null,
+            reporting_time: row.reporting_time.trim() || null,
+          }))
+        );
+        await setBoardDefaultReminders(result.exam_ids || []);
+        navigate(`/success/${result.next_exam_id || id}?count=${result.count || checkedRows.length}`);
+        return;
+      }
       await confirmExam(id, editedFields);
       navigate(`/success/${id}`);
     } catch (cause) {
@@ -293,8 +390,10 @@ const Confirm: React.FC = () => {
 
       <section className="examora-confirm-intro">
         <p className="examora-eyebrow">CHECK BEFORE SAVING</p>
-        <h1>Review your exam details</h1>
-        <p>Correct anything that doesn't look right. Fields marked for a check had a lower reading confidence.</p>
+        <h1>{boardRows.length >= 2 ? "Review your board exams" : "Review your exam details"}</h1>
+        <p>{boardRows.length >= 2
+          ? `We found ${boardRows.length} exams on this card. Uncheck subjects you don't have, correct any row, and check the shared centre and documents below.`
+          : "Correct anything that doesn't look right. Fields marked for a check had a lower reading confidence."}</p>
       </section>
 
       {lowConfidenceFields.length > 0 && (
@@ -304,8 +403,77 @@ const Confirm: React.FC = () => {
         </div>
       )}
 
+      {boardRows.length >= 2 && (
+        <section className="examora-board-rows" aria-label="Board exams on this card">
+          <h2>Exams on this card</h2>
+          <p className="examora-board-rows__hint">
+            {boardRows.filter((row) => row.checked).length} of {boardRows.length} selected
+          </p>
+          {boardRows.map((row, index) => (
+            <div className={`examora-board-row${row.checked ? "" : " is-unchecked"}`} key={row.key}>
+              <label className="examora-board-row__check">
+                <input
+                  type="checkbox"
+                  checked={row.checked}
+                  onChange={(event) => setBoardRows((current) => current.map((item, i) =>
+                    i === index ? { ...item, checked: event.target.checked } : item))}
+                  aria-label={`Include ${row.subject || "this exam"}`}
+                />
+                <span>{index + 1}</span>
+              </label>
+              <div className="examora-board-row__fields">
+                <label>
+                  Subject
+                  <input
+                    value={row.subject}
+                    disabled={!row.checked}
+                    onChange={(event) => setBoardRows((current) => current.map((item, i) =>
+                      i === index ? { ...item, subject: event.target.value } : item))}
+                  />
+                </label>
+                <div className="examora-board-row__pair">
+                  <label>
+                    Date
+                    <input
+                      value={row.date}
+                      disabled={!row.checked}
+                      placeholder="DD-MM-YYYY"
+                      onChange={(event) => setBoardRows((current) => current.map((item, i) =>
+                        i === index ? { ...item, date: event.target.value } : item))}
+                    />
+                  </label>
+                  <label>
+                    Reporting
+                    <input
+                      value={row.reporting_time}
+                      disabled={!row.checked}
+                      placeholder="09:30"
+                      onChange={(event) => setBoardRows((current) => current.map((item, i) =>
+                        i === index ? { ...item, reporting_time: event.target.value } : item))}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Exam start
+                  <input
+                    value={row.start_time}
+                    disabled={!row.checked}
+                    placeholder="10:30"
+                    onChange={(event) => setBoardRows((current) => current.map((item, i) =>
+                      i === index ? { ...item, start_time: event.target.value } : item))}
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       <section className="examora-confirm-fields" aria-label="Extracted exam details">
-        {fieldConfig.map(({ key, label, confidenceKey, hint, multiline }) => {
+        {fieldConfig
+          .filter(({ key }) => boardRows.length < 2
+            || !["exam_title", "exam_date", "exam_start_time", "reporting_time"].includes(key))
+          .map(({ key, label, confidenceKey, hint, multiline }) => {
           const confidence = getConfidenceValue(confidenceMap, confidenceKey);
           const needsReview = confidence !== null && confidence <= 90;
           return (
@@ -388,7 +556,11 @@ const Confirm: React.FC = () => {
         <div className="examora-confirm-action__inner">
           {error && <p className="examora-inline-error" role="alert">{error}</p>}
           <Button onClick={handleSubmit} loading={submitting}>
-            {submitting ? "Saving your plan…" : "Save exam plan"}
+            {submitting
+              ? "Saving your plan…"
+              : boardRows.length >= 2
+                ? `Save ${boardRows.filter((row) => row.checked).length} exam plans`
+                : "Save exam plan"}
           </Button>
         </div>
       </div>

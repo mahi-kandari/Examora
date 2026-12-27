@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { arrayUnion, doc, getDoc, onSnapshot, updateDoc } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { ArrowRight, BedDouble, ClipboardCheck, DoorClosed, Home, MapPin, Route, TrainFront } from "lucide-react";
@@ -48,6 +48,8 @@ interface SuccessExam {
   long_distance?: boolean;
   distance_km?: number;
   source?: string;
+  group_id?: string;
+  exams?: { subject?: string; date?: string }[];
 }
 
 function toList(value: unknown): string[] {
@@ -59,6 +61,8 @@ function toList(value: unknown): string[] {
 
 const Success: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const boardCount = Number(searchParams.get("count") || 0);
   const navigate = useNavigate();
   const { user } = useAuth() as { user: User | null };
   const [exam, setExam] = useState<SuccessExam | null>(null);
@@ -336,6 +340,13 @@ const Success: React.FC = () => {
         <p className="examora-eyebrow">PLAN SAVED</p>
         <h1>You’re all set, {firstName}.</h1>
         <p>{exam.exam_title || "Your exam"} is organised — {isDateSheet ? "details and reminders" : "details, documents and reminders"} are in one place.</p>
+        {boardCount > 1 && (
+          <p className="examora-board-saved" role="status">
+            {boardCount} board exams saved from this card. Your next exam,{" "}
+            <strong>{exam.exam_title}</strong>, is shown below — the rest are on
+            your home screen and calendar, each with its own reminders.
+          </p>
+        )}
       </section>
 
       <section className="examora-success-summary examora-reveal" aria-label="Saved plan summary">
