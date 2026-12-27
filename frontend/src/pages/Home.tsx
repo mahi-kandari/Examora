@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bell, Car, FileText, MapPin, Plane, QrCode } from "lucide-react";
 import clayBell from "../assets/brand/clay-bell.webp";
@@ -21,7 +21,8 @@ import {
   daysUntilExam,
   formatExamDate,
   getExamCentre,
-  isExamCompleted,
+  getExamSortTime,
+  isExamFinished,
   parseExamDate,
 } from "../utils/examPresentation";
 import { useTravelAssessment } from "../utils/travelDistance";
@@ -197,25 +198,25 @@ const Home: React.FC = () => {
   const firstName = userName.split(/\s+/)[0];
   const initials = getInitials(user?.displayName || user?.email || "E");
 
+  // Re-evaluate every 30s so an exam that finishes while Home is open
+  // hands the hero over to the next upcoming exam by itself.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   const upcoming = useMemo(
     () => exams
-      .filter((exam) => Boolean(parseExamDate(exam.exam_date)) && !isExamCompleted(exam.exam_date))
-      .sort((a, b) => {
-        const firstDate = parseExamDate(a.exam_date)?.getTime() ?? Infinity;
-        const secondDate = parseExamDate(b.exam_date)?.getTime() ?? Infinity;
-        return firstDate - secondDate;
-      }),
-    [exams]
+      .filter((exam) => Boolean(parseExamDate(exam.exam_date)) && !isExamFinished(exam, now))
+      .sort((a, b) => getExamSortTime(a) - getExamSortTime(b)),
+    [exams, now]
   );
   const completed = useMemo(
     () => exams
-      .filter((exam) => exam.exam_date && isExamCompleted(exam.exam_date))
-      .sort((a, b) => {
-        const firstDate = parseExamDate(a.exam_date)?.getTime() ?? 0;
-        const secondDate = parseExamDate(b.exam_date)?.getTime() ?? 0;
-        return secondDate - firstDate;
-      }),
-    [exams]
+      .filter((exam) => exam.exam_date && isExamFinished(exam, now))
+      .sort((a, b) => getExamSortTime(b) - getExamSortTime(a)),
+    [exams, now]
   );
   const needsDate = exams.filter((exam) => !parseExamDate(exam.exam_date));
   const nextExam = upcoming[0];
