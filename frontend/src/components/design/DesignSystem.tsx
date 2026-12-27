@@ -26,6 +26,7 @@ import {
   type InputHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
+  type TextareaHTMLAttributes,
 } from "react";
 
 import examoraLogo from "../../assets/brand/examora-logo-black.webp";
@@ -70,6 +71,8 @@ export interface TextFieldProps
   hint?: string;
   error?: string;
   type?: "text" | "email" | "password" | "tel" | "search";
+  /** Render an auto-growing wrapping textarea so long values stay fully readable. */
+  multiline?: boolean;
 }
 
 export function TextField({
@@ -78,6 +81,7 @@ export function TextField({
   hint,
   error,
   type = "text",
+  multiline = false,
   className = "",
   "aria-describedby": describedBy,
   ...inputProps
@@ -87,6 +91,14 @@ export function TextField({
   const hintId = `${inputId}-hint`;
   const errorId = `${inputId}-error`;
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const fieldValue = typeof inputProps.value === "string" ? inputProps.value : "";
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [fieldValue, multiline]);
   const isPassword = type === "password";
   const describedByIds = [
     describedBy,
@@ -100,6 +112,17 @@ export function TextField({
         {label}
       </label>
       <div className="examora-field__control">
+        {multiline ? (
+          <textarea
+            {...(inputProps as TextareaHTMLAttributes<HTMLTextAreaElement>)}
+            ref={textareaRef}
+            id={inputId}
+            rows={1}
+            className="examora-field__input examora-field__input--multiline"
+            aria-invalid={error ? true : inputProps["aria-invalid"]}
+            aria-describedby={describedByIds || undefined}
+          />
+        ) : (
         <input
           {...inputProps}
           id={inputId}
@@ -108,6 +131,7 @@ export function TextField({
           aria-invalid={error ? true : inputProps["aria-invalid"]}
           aria-describedby={describedByIds || undefined}
         />
+        )}
         {isPassword && (
           <button
             className="examora-field__visibility"

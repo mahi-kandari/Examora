@@ -2058,3 +2058,51 @@ input, textarea, select { max-width: 100%; }
     padding-inline: 10px; font-size: 14px;
   }
 }
+
+/* ---------- sheet actions + long-text fields (2026-12-28) ----------
+   Delete-account buttons overflowed the sheet's right edge: flex items
+   default to min-width:auto (content width), so "Delete permanently"
+   pushed past the padding. Grid columns minmax(0,1fr) + min-width:0
+   + wrapping text keep both buttons inside at every phone width. */
+.examora-avatar-picker__backdrop > div,
+.examora-delete-sheet { box-sizing: border-box; max-width: 100%; }
+.examora-sheet-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 20px;
+  box-sizing: border-box;
+}
+.examora-sheet-actions .examora-button,
+.examora-avatar-picker__backdrop .examora-button {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: center;
+  line-height: 1.25;
+  padding-inline: 12px;
+}
+@media (max-width: 360px) {
+  .examora-sheet-actions { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Confirm long-text fields: auto-growing wrapping textarea, so a long
+   exam title / centre address is fully readable and editable instead of
+   a single-line input whose end cannot be scrolled into view. */
+.examora-field, .examora-field__control, .examora-confirm-field { min-width: 0; }
+.examora-field__input { width: 100%; box-sizing: border-box; }
+textarea.examora-field__input--multiline {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  font: inherit;
+  -webkit-overflow-scrolling: touch;
+}

@@ -522,12 +522,14 @@ const Profile: React.FC = () => {
           onClick={() => !deleting && setDeleteOpen(false)}
         >
           <div
+            className="examora-delete-sheet"
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-account-title"
             onClick={(event) => event.stopPropagation()}
             style={{
-              width: "min(440px, calc(100vw - 40px))",
+              width: "min(440px, 100%)",
+              boxSizing: "border-box",
               maxHeight: "calc(100dvh - 48px)",
               overflowY: "auto",
               background: "#ffffff",
@@ -575,12 +577,12 @@ const Profile: React.FC = () => {
                 {deleteError}
               </p>
             )}
-            <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+            <div className="examora-sheet-actions">
               <Button
                 variant="secondary"
                 disabled={deleting}
                 onClick={() => setDeleteOpen(false)}
-                style={{ flex: 1 }}
+                style={{ flex: "1 1 0", minWidth: 0 }}
               >
                 Keep my account
               </Button>
@@ -592,7 +594,7 @@ const Profile: React.FC = () => {
                   (hasPasswordProvider && !deletePassword)
                 }
                 onClick={handleDeleteAccount}
-                style={{ flex: 1 }}
+                style={{ flex: "1 1 0", minWidth: 0 }}
               >
                 {deleting ? "Deleting…" : "Delete permanently"}
               </Button>

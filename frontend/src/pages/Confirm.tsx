@@ -33,18 +33,19 @@ interface FieldConfig {
   label: string;
   confidenceKey: string;
   hint?: string;
+  multiline?: boolean;
 }
 
 const fieldConfig: FieldConfig[] = [
-  { key: "exam_title", label: "Exam title", confidenceKey: "exam_title" },
+  { key: "exam_title", label: "Exam title", confidenceKey: "exam_title", multiline: true },
   { key: "exam_date", label: "Exam date", confidenceKey: "exam_date", hint: "DD-MM-YYYY" },
   { key: "exam_start_time", label: "Exam start time", confidenceKey: "exam_start_time" },
   { key: "reporting_time", label: "Reporting time", confidenceKey: "reporting_time" },
-  { key: "center_name", label: "Centre name", confidenceKey: "center" },
-  { key: "center_address", label: "Centre address", confidenceKey: "center" },
-  { key: "gate_details", label: "Gate details", confidenceKey: "gate_details" },
-  { key: "required_documents", label: "Required documents", confidenceKey: "required_documents", hint: "Separate items with commas; write alternatives with or, e.g. Aadhaar Card or Driving License" },
-  { key: "instructions", label: "Exam-day instructions", confidenceKey: "extracted_instructions", hint: "Separate instructions with commas" },
+  { key: "center_name", label: "Centre name", confidenceKey: "center", multiline: true },
+  { key: "center_address", label: "Centre address", confidenceKey: "center", multiline: true },
+  { key: "gate_details", label: "Gate details", confidenceKey: "gate_details", multiline: true },
+  { key: "required_documents", label: "Required documents", confidenceKey: "required_documents", hint: "Separate items with commas; write alternatives with or, e.g. Aadhaar Card or Driving License", multiline: true },
+  { key: "instructions", label: "Exam-day instructions", confidenceKey: "extracted_instructions", hint: "Separate instructions with commas", multiline: true },
 ];
 
 type FormValues = Record<FieldKey, string>;
@@ -304,7 +305,7 @@ const Confirm: React.FC = () => {
       )}
 
       <section className="examora-confirm-fields" aria-label="Extracted exam details">
-        {fieldConfig.map(({ key, label, confidenceKey, hint }) => {
+        {fieldConfig.map(({ key, label, confidenceKey, hint, multiline }) => {
           const confidence = getConfidenceValue(confidenceMap, confidenceKey);
           const needsReview = confidence !== null && confidence <= 90;
           return (
@@ -319,6 +320,7 @@ const Confirm: React.FC = () => {
                 </span>
               )}
               <TextField
+                multiline={multiline}
                 label={label}
                 hint={needsReview
                   ? `${hint ? `${hint} · ` : ""}Please double-check this detail.`
