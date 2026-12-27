@@ -184,63 +184,66 @@ Two views of the same system: the AI pipeline that turns a card into a plan, and
 
 ### System Architecture
 
-```text
-+------------------------------------------------------------------------------+
-| CLIENT - React + Vite SPA                                                    |
-|                                                                              |
-|   Pages: Home, Upload, Confirm, Success, ExamDetail, Exams, Calendar,        |
-|          DateSheet, Notifications, Profile                                   |
-|   Leaflet route map: OpenStreetMap tiles ---------> OSRM routing             |
-|   FCM service worker: background web push                                    |
-|   Firebase SDK: Auth + Firestore listeners                                   |
-+------------------------------------------------------------------------------+
-        | HTTPS + Bearer ID token       | owner-only rules / real-time
-        v                               v listeners
-+------------------------------------------------------------------------------+
-| API / ORCHESTRATION - FastAPI on Render                                      |
-|                                                                              |
-|   Auth middleware: Firebase Bearer token, ownership checks, 404s             |
-|   POST /upload: upload hardening                                             |
-|   PUT /confirm/{id}  |  POST /confirm/{id}/batch                             |
-|   POST /geocode: rate-limited, cached                                        |
-|   Notification engine: APScheduler + cron trigger, dedupe, quiet hours       |
-|   GET /health                                                                |
-+------------------------------------------------------------------------------+
-                                      |
-                                      v
-+------------------------------------------------------------------------------+
-| AI AGENTS / SERVICES                                                         |
-|                                                                              |
-|   Extraction agent: text layer, OCR, LLM                                     |
-|   Validation agent: schema + guardrails                                      |
-|   Chronos planning agent: geocoding, routing, ETA                            |
-+------------------------------------------------------------------------------+
-                                      |
-                                      v
-+------------------------------------------------------------------------------+
-| FIREBASE                                                                     |
-|                                                                              |
-|   Firebase Auth: email + Google                                              |
-|   Cloud Firestore: exams, users, users/notifications                         |
-|   Cloud Messaging: web push ----------------> FCM service worker             |
-+------------------------------------------------------------------------------+
-                                      |
-                                      v
-+------------------------------------------------------------------------------+
-| EXTERNAL SERVICES - server-side only                                         |
-|                                                                              |
-|   OCR.space                         Nominatim geocoding                      |
-|   Groq LLM inference                OSRM routing                             |
-|   Google Maps Directions: ETA sampling, optional                             |
-|   Local fallback: EasyOCR + Ollama                                           |
-|                                                                              |
-|   Extraction agent ------> OCR.space, Groq LLM inference                     |
-|   Extraction agent - - -> Local fallback (EasyOCR + Ollama)                   |
-|   Chronos / /geocode ----> Nominatim geocoding                               |
-|   Chronos ---------------> Google Maps Directions                            |
-|   Validation / Confirm --> Cloud Firestore                                   |
-|   Notification engine ---> Cloud Firestore + Cloud Messaging                 |
-+------------------------------------------------------------------------------+
+```mermaid
+flowchart TB
+    subgraph Client["CLIENT - React + Vite SPA"]
+        Pages["Pages<br/>Home, Upload, Confirm, Success, ExamDetail<br/>Exams, Calendar, DateSheet, Notifications, Profile"]
+        Map["Leaflet route map<br/>OpenStreetMap tiles"]
+        SW["FCM service worker<br/>background web push"]
+        SDK["Firebase SDK<br/>Auth + Firestore listeners"]
+    end
+
+    subgraph API["API / ORCHESTRATION - FastAPI on Render"]
+        Auth["Auth middleware<br/>Firebase Bearer token<br/>ownership checks, 404s"]
+        Upload["POST /upload<br/>upload hardening"]
+        Confirm["PUT /confirm/{id}<br/>POST /confirm/{id}/batch"]
+        Geocode["POST /geocode<br/>rate-limited, cached"]
+        Notify["Notification engine<br/>APScheduler + cron trigger<br/>dedupe, quiet hours"]
+        Health["GET /health"]
+    end
+
+    subgraph Agents["AI AGENTS / SERVICES"]
+        Extract["Extraction agent<br/>text layer, OCR, LLM"]
+        Validate["Validation agent<br/>schema + guardrails"]
+        Chronos["Chronos planning agent<br/>geocoding, routing, ETA"]
+    end
+
+    subgraph Firebase["FIREBASE"]
+        FAuth["Firebase Auth<br/>email + Google"]
+        Firestore[("Cloud Firestore<br/>exams, users,<br/>users/notifications")]
+        FCM["Cloud Messaging<br/>web push"]
+    end
+
+    subgraph External["EXTERNAL SERVICES - server-side only"]
+        OCR["OCR.space"]
+        Groq["Groq LLM inference"]
+        Nominatim["Nominatim geocoding"]
+        OSRM["OSRM routing"]
+        GMaps["Google Maps Directions<br/>ETA sampling, optional"]
+        Local["Local fallback<br/>EasyOCR + Ollama"]
+    end
+
+    Pages -->|"HTTPS + Bearer ID token"| Auth
+    SDK -->|"owner-only rules / real-time listeners"| Firestore
+    SDK --> FAuth
+    Map --> OSRM
+    Auth --> Upload
+    Auth --> Confirm
+    Auth --> Geocode
+    Upload --> Extract
+    Extract --> Validate
+    Confirm --> Chronos
+    Geocode --> Chronos
+    Extract --> OCR
+    Extract --> Groq
+    Extract -.->|"local fallback"| Local
+    Chronos --> Nominatim
+    Chronos --> GMaps
+    Validate --> Firestore
+    Confirm --> Firestore
+    Notify --> Firestore
+    Notify --> FCM
+    FCM -->|"web push"| SW
 ```
 
 ## Tech Stack
