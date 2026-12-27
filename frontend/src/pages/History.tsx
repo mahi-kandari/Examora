@@ -20,7 +20,8 @@ import { deleteExam as deleteExamFromStore } from "../services/exam";
 import {
   formatExamDate,
   getExamCentre,
-  isExamCompleted,
+  getExamSortTime,
+  isExamFinished,
   parseExamDate,
 } from "../utils/examPresentation";
 
@@ -89,16 +90,15 @@ const History: React.FC = () => {
     if (sortMode === "name-asc") {
       return (a.exam_title || "").localeCompare(b.exam_title || "");
     }
-    return (parseExamDate(a.exam_date)?.getTime() ?? Infinity)
-      - (parseExamDate(b.exam_date)?.getTime() ?? Infinity);
+    return getExamSortTime(a) - getExamSortTime(b);
   }), [exams, sortMode]);
 
   const undated = sortedExams.filter(isDateUnset);
   const upcoming = sortedExams.filter(
-    (exam) => !isDateUnset(exam) && !isExamCompleted(exam.exam_date)
+    (exam) => !isDateUnset(exam) && !isExamFinished(exam)
   );
   const completed = sortedExams.filter(
-    (exam) => !isDateUnset(exam) && isExamCompleted(exam.exam_date)
+    (exam) => !isDateUnset(exam) && isExamFinished(exam)
   );
 
   const confirmDelete = async () => {

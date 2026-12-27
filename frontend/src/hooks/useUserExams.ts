@@ -5,6 +5,7 @@ export interface ExamDocument {
   id: string;
   userId?: string;
   status?: string;
+  completed?: boolean | null;
   confirmation_status?: boolean;
   exam_title?: string | null;
   exam_date?: string | null;
