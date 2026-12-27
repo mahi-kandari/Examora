@@ -21,9 +21,11 @@ import {
   daysUntilExam,
   formatExamDate,
   getExamCentre,
+  getExamDateValue,
   getExamSortTime,
   isExamFinished,
   parseExamDate,
+  pickHeroExam,
 } from "../utils/examPresentation";
 import { useTravelAssessment } from "../utils/travelDistance";
 import { computeRouteDeparture, useRoutePlan } from "../utils/routePlan";
@@ -167,13 +169,13 @@ function ExamListCard({
   completed?: boolean;
   index?: number;
 }) {
-  const date = formatExamDate(exam.exam_date, { day: "numeric", month: "short" });
+  const date = formatExamDate(getExamDateValue(exam), { day: "numeric", month: "short" });
   const dateParts = date.split(" ");
 
   return (
     <ExamCard
       title={exam.exam_title || "Exam"}
-      dateLabel={formatExamDate(exam.exam_date)}
+      dateLabel={formatExamDate(getExamDateValue(exam))}
       dateDay={dateParts[0] === "Date" ? undefined : dateParts[0]}
       dateMonth={dateParts[0] === "Date" ? undefined : dateParts.slice(1).join(" ")}
       centre={getExamCentre(exam)}
@@ -208,19 +210,21 @@ const Home: React.FC = () => {
 
   const upcoming = useMemo(
     () => exams
-      .filter((exam) => Boolean(parseExamDate(exam.exam_date)) && !isExamFinished(exam, now))
+      .filter((exam) => Boolean(parseExamDate(getExamDateValue(exam))) && !isExamFinished(exam, now))
       .sort((a, b) => getExamSortTime(a) - getExamSortTime(b)),
     [exams, now]
   );
   const completed = useMemo(
     () => exams
-      .filter((exam) => exam.exam_date && isExamFinished(exam, now))
+      .filter((exam) => getExamDateValue(exam) && isExamFinished(exam, now))
       .sort((a, b) => getExamSortTime(b) - getExamSortTime(a)),
     [exams, now]
   );
-  const needsDate = exams.filter((exam) => !parseExamDate(exam.exam_date));
-  const nextExam = upcoming[0];
-  const daysToNext = daysUntilExam(nextExam?.exam_date) ?? 0;
+  const needsDate = exams.filter((exam) => !parseExamDate(getExamDateValue(exam)));
+  // Never let a finished/zero-countdown exam hold the hero while a
+  // future exam exists (see pickHeroExam).
+  const nextExam = pickHeroExam(upcoming, now);
+  const daysToNext = daysUntilExam(getExamDateValue(nextExam)) ?? 0;
   const nextTravel = useTravelAssessment(nextExam);
   const nextIsLongDistance = nextTravel.status === "long-distance";
   const nextIsChecking = nextTravel.status === "checking";
@@ -252,24 +256,24 @@ const Home: React.FC = () => {
       ? `Time until you leave · ${leaveTime}`
       : "Time until reporting";
   const countdown = useCountdown(
-    nextExam?.exam_date || undefined,
+    getExamDateValue(nextExam) || undefined,
     countdownTargetTime
   );
-  const countdownParts = countdown.match(/^(\d+):(\d{2}):(\d{2})$/);
-  const countdownHours = countdownParts ? Number(countdownParts[1]) : null;
+  // useCountdown renders "8d 21:00:28" beyond a day, "21:00:28" within.
+  const countdownParts = countdown.match(/^(?:(\d+)d )?(\d{2}):(\d{2}):(\d{2})$/);
   const countdownUnits = countdownParts
     ? [
-      String(Math.floor(countdownHours! / 24)).padStart(2, "0"),
-      String(countdownHours! % 24).padStart(2, "0"),
+      String(Number(countdownParts[1] || 0)).padStart(2, "0"),
       countdownParts[2],
       countdownParts[3],
+      countdownParts[4],
     ]
     : countdown === "Time to leave!" ? ["00", "00", "00", "00"] : ["—", "—", "—", "—"];
-  const otherUpcoming = upcoming.slice(1);
+  const otherUpcoming = upcoming.filter((exam) => exam.id !== nextExam?.id);
   const groupedUpcoming = useMemo(() => {
     const groups = new Map<string, ExamDocument[]>();
     for (const exam of otherUpcoming) {
-      const label = getDateGroup(exam.exam_date);
+      const label = getDateGroup(getExamDateValue(exam));
       groups.set(label, [...(groups.get(label) || []), exam]);
     }
     return groups;
@@ -322,7 +326,7 @@ const Home: React.FC = () => {
               <div className="examora-home-hero__top">
                 <p className="examora-eyebrow examora-countdown-copy__eyebrow">Next exam</p>
                 <span className="examora-date-tag">
-                  {formatExamDate(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}
+                  {formatExamDate(getExamDateValue(nextExam), { weekday: "short", day: "numeric", month: "short" })}
                 </span>
               </div>
               <div className="examora-countdown-copy examora-home-hero__copy">

@@ -23,12 +23,19 @@ export interface ExamScheduleSource {
 
 export function parseTimeToMinutes(value?: string | null): number | null {
   if (!value) return null;
-  const clean = value.trim().replace(".", ":");
-  const match = clean.match(/^(\d{1,2}):(\d{2})\s*([AP]M)?$/i);
+  // Stored times arrive in many shapes: "11:00 AM", "11:00", "11.00 PM",
+  // "11 AM", "11:00:00", and ranges like "12:00 PM - 2:00 PM" (first
+  // time wins). Extract the first clock time instead of requiring the
+  // whole string to be one, but never match a bare number ("2026",
+  // "Room 214") — minutes or a meridiem must be present.
+  const candidates = value.matchAll(
+    /(\d{1,2})(?!\d)(?:[:.](\d{2})(?!\d))?(?::\d{2}(?!\d))?\s*([AP]M)?(?![A-Za-z])/gi
+  );
+  const match = [...candidates].find((m) => m[2] !== undefined || m[3]);
   if (!match) return null;
 
   const rawHour = Number(match[1]);
-  const minute = Number(match[2]);
+  const minute = match[2] === undefined ? 0 : Number(match[2]);
   const meridiem = match[3]?.toUpperCase();
   if (minute > 59 || rawHour > (meridiem ? 12 : 23)) return null;
 

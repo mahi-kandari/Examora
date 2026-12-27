@@ -20,6 +20,7 @@ import { deleteExam as deleteExamFromStore } from "../services/exam";
 import {
   formatExamDate,
   getExamCentre,
+  getExamDateValue,
   getExamSortTime,
   isExamFinished,
   parseExamDate,
@@ -34,7 +35,7 @@ const sortOptions: SegmentedOption<SortMode>[] = [
 ];
 
 function isDateUnset(exam: ExamDocument): boolean {
-  return !parseExamDate(exam.exam_date);
+  return !parseExamDate(getExamDateValue(exam));
 }
 
 function ExamSection({
@@ -60,7 +61,7 @@ function ExamSection({
           <ExamCard
             key={exam.id}
             title={exam.exam_title || "Exam"}
-            dateLabel={formatExamDate(exam.exam_date)}
+            dateLabel={formatExamDate(getExamDateValue(exam))}
             centre={getExamCentre(exam)}
             status={status}
             statusLabel={status === "completed" ? "Completed" : "Upcoming"}
