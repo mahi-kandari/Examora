@@ -71,121 +71,111 @@ job, orchestrated by the FastAPI backend:
 
 ## Architecture
 
-Examora is a layered system: a React client, a FastAPI orchestration API,
-four specialised agents/services, Firestore as the system of record, and
-external AI/maps providers behind server-side adapters. Privileged logic
-never runs in the browser; the client reads its own data directly from
-Firestore under owner-only rules and calls the API for anything that writes
-plans, runs AI, or touches a third-party key.
+Two views of the same system: the AI pipeline that turns a card into a plan, and the system architecture that runs it.
 
-```text
-+----------------------------------------------------------------------------------------------+
-| CLIENT LAYER — React + Vite SPA (mobile-first, responsive)                                   |
-|  Pages: Splash · Onboarding · Login · Home · Upload · Confirm · Success · ExamDetail · Exams |
-|         Calendar · DateSheet · Notifications · Profile · Privacy · Terms                     |
-|  Components: floating navbar · quote loader · Leaflet route map · time-wheel picker ·        |
-|              document checklist · leave-later simulator · bottom sheets · avatar picker      |
-|  Services: Firebase SDK (Auth/Firestore listeners) · API client (Bearer ID token) ·          |
-|            geolocation · route-plan cache · FCM service worker (background push)             |
-+-------------------------------------------+--------------------------------------------------+
-                                            | HTTPS + Firebase Bearer token
-                                            v
-+----------------------------------------------------------------------------------------------+
-| API / ORCHESTRATION LAYER — FastAPI (Uvicorn)                                                |
-|  Endpoints: POST /upload · PUT /confirm/{id} · POST /confirm/{id}/batch (board cards) ·      |
-|             POST /geocode · POST /notifications/test · POST /notifications/cron (secret) ·   |
-|             GET /health                                                                      |
-|  Cross-cutting: Firebase token verification · ownership checks (404 for other users) ·       |
-|                 field allowlists · per-user rate limits · CORS allowlist · upload            |
-|                 hardening (magic bytes, 10 MB / 10-page caps, file deleted after use)        |
-+----------------+-------------------+----------------------+-------------------+----------------+
-                 |                   |                      |                   |
-                 v                   v                      v                   v
-+---------------------+  +---------------------+  +---------------------+  +---------------------+
-| EXTRACTION AGENT    |  | VALIDATION AGENT    |  | CHRONOS PLANNING    |  | NOTIFICATION        |
-| PDF text layer      |  | schema validation   |  | AGENT               |  | WORKFLOW            |
-| (PyMuPDF) first;    |  | 24h time + meridiem |  | server-side         |  | APScheduler engine  |
-| OCR.space cloud /   |->| repair from source  |  | geocoding, trust-   |  | + cron trigger;     |
-| EasyOCR local;      |  | text; decoy-date +  |  | labelled pins,      |  | dedupe, quiet hours,|
-| LLM structuring:    |  | junk-row rejection; |  | OSRM routing,       |  | Relaxed/Nervous     |
-| Groq gpt-oss-120b   |  | board-table verify; |  | buffer-aware        |  | intensity, custom   |
-| / Ollama qwen2.5    |  | instruction merge   |  | leave-by + ETA      |  | reminders, FCM push |
-+----------+----------+  +----------+----------+  +----------+----------+  +----------+----------+
-         |                       |                        |                        |
-         v                       v                        v                        v
-+----------------------------------------------------------------------------------------------+
-| DATA LAYER — Cloud Firestore (Admin SDK from API, owner-only rules from client)              |
-|  exams/{id}            extracted + confirmed fields, travel plan, reminders, group_id        |
-|  users/{uid}           profile, avatar, notification prefs, FCM token, quiet hours           |
-|  users/{uid}/notifications/{id}   in-app notification centre (read state)                    |
-|  Server caches: geocode cache (30-day / 10-min negative TTL) · ETA cache                    |
-+----------------------------------------------------------------------------------------------+
-                                            |
-                                            v
-+----------------------------------------------------------------------------------------------+
-| EXTERNAL SERVICES (server-side adapters only — keys never reach the browser)                 |
-|  OCR.space (cloud OCR) · Groq (LLM inference) · Nominatim (geocoding, India-only) ·          |
-|  OSRM (road routing) · Google Maps Directions (ETA sampling, optional) ·                     |
-|  Firebase Auth · Firestore · Cloud Messaging (FCM web push)                                  |
-+----------------------------------------------------------------------------------------------+
+### AI Pipeline
+
+```mermaid
+flowchart TD
+    A["Admit card upload<br/>PDF, scan, or phone photo"] --> B{"Authenticated upload<br/>magic-byte type check<br/>10 MB / 10-page caps"}
+    B --> C["Exam document created<br/>status: processing<br/>client watches Firestore in real time"]
+    C --> D{"Digital PDF<br/>text layer present?"}
+    D -- "Yes - PyMuPDF, 200+ chars" --> G["Raw card text<br/>OCR skipped entirely"]
+    D -- "No - scan or photo" --> E{"EXTRACTION_MODE<br/>cloud or local"}
+    E -- "Cloud" --> F1["OCR.space<br/>200 DPI render, compressed<br/>under API size cap"]
+    E -- "Local / fallback" --> F2["EasyOCR<br/>+ Tesseract fallback"]
+    F1 --> G
+    F2 --> G
+    G --> H{"LLM structured extraction<br/>strict JSON schema"}
+    H -- "Cloud" --> I1["Groq<br/>openai/gpt-oss-120b<br/>JSON mode"]
+    H -- "Local / fallback" --> I2["Ollama<br/>qwen2.5:3b"]
+    I1 --> J["Validation agent<br/>deterministic guardrails"]
+    I2 --> J
+    J --> K["Schema validation<br/>typed fields, extras stripped<br/>confidence clamped"]
+    K --> L["Time guardrails<br/>24-hour normalisation<br/>AM/PM repair from source text"]
+    L --> M{"Board date-sheet<br/>table detected?"}
+    M -- "Yes - real date-sheet evidence" --> N["Board rows validated<br/>subjects, dates, shared reporting<br/>decoy dates and junk rows rejected"]
+    M -- "No" --> O["Single-exam plan<br/>advertisement / DOB dates<br/>never become exam rows"]
+    N --> P["Instruction normalisation<br/>fragments merged into<br/>complete sentences"]
+    O --> P
+    P --> Q["File deleted<br/>raw OCR text never stored<br/>length + hash only"]
+    Q --> R["Human-in-the-loop review<br/>Confirm screen"]
+    R -- "Single card" --> S["Student corrects fields<br/>centre, documents, times"]
+    R -- "Board card" --> T["Checkbox subject list<br/>uncheck optional subjects<br/>edit any row"]
+    S --> U["PUT /confirm/id<br/>ownership + field allowlist"]
+    T --> V["POST /confirm/id/batch<br/>one plan per subject<br/>shared group_id"]
+    U --> W["Chronos planning agent"]
+    V --> W
+    W --> X["Server-side geocoding<br/>India-only, PIN/state/locality<br/>agreement, trust-labelled pins"]
+    X --> Y["OSRM routing from<br/>current location<br/>buffer-aware leave-by time"]
+    Y --> Z["Exam plan saved<br/>departure, arrival, reporting<br/>documents, reminders"]
+    Z --> AA["Notification workflow<br/>night-before, departure,<br/>leave-now, gate-closing"]
 ```
 
-### Component Responsibilities
+### System Architecture
 
-| Component | Responsibility |
-| --- | --- |
-| React SPA | Screens, review step, countdown/calendar, route map, checklist, notifications |
-| FCM service worker | Background web-push delivery when the tab is closed |
-| FastAPI API | Auth, ownership, rate limits, workflow orchestration, all privileged writes |
-| Extraction agent | Text-layer-first routing, OCR, LLM structured extraction (cloud/local) |
-| Validation agent | Guardrails: schema, time repair, decoy-date rejection, instruction merge |
-| Chronos agent | Geocoding with precision labels, routing, safe departure, long-distance handling |
-| Notification workflow | Reminder dispatch, dedupe, quiet hours, intensity, FCM + in-app |
-| Firestore | System of record for exams, users, notifications; real-time listeners drive the UI |
-| External adapters | OCR.space, Groq, Nominatim, OSRM, Google Maps — isolated behind the API |
+```mermaid
+flowchart LR
+    subgraph Client["CLIENT - React + Vite SPA"]
+        UI["Pages<br/>Home, Upload, Confirm, Success<br/>ExamDetail, Exams, Calendar<br/>DateSheet, Notifications, Profile"]
+        MAP["Leaflet route map<br/>OpenStreetMap tiles"]
+        SW["FCM service worker<br/>background web push"]
+        SDK["Firebase SDK<br/>Auth + Firestore listeners"]
+    end
 
-### Request / Data Flow
+    subgraph API["API / ORCHESTRATION - FastAPI on Render"]
+        AUTH["Auth middleware<br/>Firebase Bearer token<br/>ownership checks, 404s"]
+        UP["POST /upload<br/>upload hardening"]
+        CONF["PUT /confirm/id<br/>POST /confirm/id/batch"]
+        GEO["POST /geocode<br/>rate-limited, cached"]
+        NOTIF["Notification engine<br/>APScheduler + cron trigger<br/>dedupe, quiet hours"]
+        HEALTH["GET /health"]
+    end
 
-1. **Upload** — student uploads a PDF/photo; API authenticates, validates
-   type/size/pages, creates an exam document in `processing` state.
-2. **Extract** — text layer first (digital PDFs skip OCR); otherwise
-   OCR.space (cloud) or EasyOCR (local), then Groq/Ollama LLM structuring
-   into a strict schema, with automatic fallback between inference graphs.
-3. **Validate** — deterministic guardrails repair AM/PM from source text,
-   reject decoy dates (DOB/advertisement) and junk board rows, merge
-   fragmented instructions; raw OCR text is discarded, file deleted.
-4. **Review** — the client watches Firestore in real time and opens the
-   Confirm screen (single exam, or checkbox list for board date-sheet
-   cards); the student corrects anything before saving.
-5. **Confirm** — API re-checks ownership, applies the field allowlist, and
-   for board cards batch-creates one exam plan per selected subject under a
-   shared `group_id`.
-6. **Plan** — Chronos geocodes the centre server-side (verified vs
-   approximate pin), routes from the student's current location, and
-   computes a buffer-aware leave-by time (or "travel the day before" for
-   long-distance centres).
-7. **Notify** — default + custom reminders are stored on the exam; the
-   APScheduler notification workflow dispatches night-before, departure,
-   leave-now and gate-closing reminders via FCM and the in-app centre,
-   deduped and quiet-hours aware.
+    subgraph Agents["AI AGENTS / SERVICES"]
+        EXT["Extraction agent<br/>text layer, OCR, LLM"]
+        VAL["Validation agent<br/>schema + guardrails"]
+        CHR["Chronos planning agent<br/>geocoding, routing, ETA"]
+    end
 
-### Deployment Topology
+    subgraph Firebase["FIREBASE"]
+        FAUTH["Firebase Auth<br/>email + Google"]
+        FS[("Cloud Firestore<br/>exams, users,<br/>users/notifications")]
+        FCM["Cloud Messaging<br/>web push"]
+    end
 
-```text
-+------------------+      +-----------------------+      +----------------------+
-| Vercel           |      | Render                |      | Firebase             |
-| React SPA (CDN)  |----->| FastAPI + APScheduler |----->| Auth · Firestore ·   |
-| SPA rewrites     |      | slim cloud deps       |      | FCM · security rules |
-+------------------+      +-----------+-----------+      +----------------------+
-                                      |
-                                      v
-                          OCR.space · Groq · Nominatim ·
-                          OSRM · Google Maps Directions
+    subgraph External["EXTERNAL SERVICES - server-side only"]
+        OCR["OCR.space"]
+        GROQ["Groq LLM inference"]
+        NOM["Nominatim geocoding"]
+        OSRM["OSRM routing"]
+        GMAPS["Google Maps Directions<br/>ETA sampling, optional"]
+        LOCAL["Local fallback<br/>EasyOCR + Ollama"]
+    end
+
+    UI -->|"HTTPS + Bearer ID token"| AUTH
+    SDK -->|"owner-only rules"| FS
+    SDK --> FAUTH
+    MAP --> OSRM
+    AUTH --> UP
+    AUTH --> CONF
+    AUTH --> GEO
+    UP --> EXT
+    EXT --> OCR
+    EXT --> GROQ
+    EXT -.->|"fallback"| LOCAL
+    EXT --> VAL
+    VAL --> FS
+    CONF --> CHR
+    CHR --> NOM
+    CHR --> GMAPS
+    GEO --> NOM
+    CONF --> FS
+    NOTIF --> FS
+    NOTIF --> FCM
+    FCM --> SW
+    FS -->|"real-time listeners"| UI
 ```
-
-Frontend and backend deploy independently from `main`; the backend runs a
-single instance (in-process scheduler) pinned to `Asia/Kolkata`, with a
-secret-protected cron endpoint as the external trigger path.
 
 ## Tech Stack
 
