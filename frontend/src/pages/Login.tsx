@@ -169,16 +169,74 @@ const Login = () => {
     clearFeedback();
     setLoadingAction("google");
     signingInRef.current = true;
+
+    // On iOS Safari / home-screen apps, cancelling the Google page can
+    // leave signInWithPopup pending forever, so the button spun
+    // infinitely. If the user leaves for Google and comes back while
+    // the promise is still pending, stop the spinner and say so.
+    let settled = false;
+    let abandoned = false;
+    let leftApp = false;
+    let returnTimer: number | undefined;
+    const cancelMessage =
+      "Google sign-in was cancelled, so we couldn't sign you in. Tap Continue with Google to try again, or sign in with email below.";
+
+    const stopWaiting = () => {
+      if (settled || abandoned) return;
+      abandoned = true;
+      signingInRef.current = false;
+      setLoadingAction(null);
+      setFormError(cancelMessage);
+    };
+    const onHidden = () => { leftApp = true; };
+    const onReturn = () => {
+      if (!leftApp || settled || abandoned) return;
+      window.clearTimeout(returnTimer);
+      // Give Firebase a moment to deliver a real result first.
+      returnTimer = window.setTimeout(stopWaiting, 1500);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") onHidden();
+      else onReturn();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", onHidden);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("pageshow", onReturn);
+    const timeoutTimer = window.setTimeout(stopWaiting, 90000);
+
     try {
       const credential = await loginWithGoogle();
+      settled = true;
+      setFormError("");
       continueAfterLogin(credential);
     } catch (error) {
+      settled = true;
       signingInRef.current = false;
-      if (getErrorCode(error) !== "auth/popup-closed-by-user") {
-        setFormError("Google sign-in didn't finish. Please try again.");
+      if (!abandoned) {
+        const code = getErrorCode(error);
+        if (
+          code === "auth/popup-closed-by-user"
+          || code === "auth/cancelled-popup-request"
+          || code === "auth/user-cancelled"
+        ) {
+          setFormError(cancelMessage);
+        } else if (code === "auth/popup-blocked") {
+          setFormError("Your browser blocked the Google sign-in window. Allow pop-ups for Examora, or sign in with email below.");
+        } else if (code === "auth/network-request-failed") {
+          setFormError("We couldn't connect to Google. Check your connection and try again.");
+        } else {
+          setFormError("Google sign-in didn't finish. Please try again, or sign in with email below.");
+        }
       }
     } finally {
-      setLoadingAction(null);
+      window.clearTimeout(returnTimer);
+      window.clearTimeout(timeoutTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", onHidden);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("pageshow", onReturn);
+      if (!abandoned) setLoadingAction(null);
     }
   };
 
