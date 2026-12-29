@@ -34,9 +34,14 @@ export interface ExamDocument {
   upload_timestamp?: string | null;
 }
 
+// Session cache: switching between Home, Exams and Calendar shows the
+// last loaded exams instantly, then refreshes quietly in the background.
+const examsCache = new Map<string, ExamDocument[]>();
+
 export function useUserExams(userId?: string | null) {
-  const [exams, setExams] = useState<ExamDocument[]>([]);
-  const [loading, setLoading] = useState(Boolean(userId));
+  const cached = userId ? examsCache.get(userId) : undefined;
+  const [exams, setExamsState] = useState<ExamDocument[]>(cached ?? []);
+  const [loading, setLoading] = useState(Boolean(userId) && !cached);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -44,7 +49,7 @@ export function useUserExams(userId?: string | null) {
     let active = true;
 
     if (!userId) {
-      setExams([]);
+      setExamsState([]);
       setError(null);
       setLoading(false);
       return () => {
@@ -52,16 +57,23 @@ export function useUserExams(userId?: string | null) {
       };
     }
 
-    setLoading(true);
+    const hasCache = examsCache.has(userId);
+    if (hasCache) {
+      setExamsState(examsCache.get(userId) ?? []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
 
     listExams(userId)
       .then((result: ExamDocument[]) => {
-        if (active) setExams(result);
+        examsCache.set(userId, result);
+        if (active) setExamsState(result);
       })
       .catch((cause: unknown) => {
         console.error("Failed to load the user's exams:", cause);
-        if (active) {
+        if (active && !examsCache.has(userId)) {
           setError(
             cause instanceof Error
               ? cause.message
@@ -77,6 +89,19 @@ export function useUserExams(userId?: string | null) {
       active = false;
     };
   }, [userId, reloadKey]);
+
+  const setExams = useCallback(
+    (next: ExamDocument[] | ((current: ExamDocument[]) => ExamDocument[])) => {
+      setExamsState((current) => {
+        const value = typeof next === "function"
+          ? (next as (c: ExamDocument[]) => ExamDocument[])(current)
+          : next;
+        if (userId) examsCache.set(userId, value);
+        return value;
+      });
+    },
+    [userId]
+  );
 
   const retry = useCallback(() => {
     setReloadKey((key) => key + 1);

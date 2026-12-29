@@ -35,9 +35,9 @@ const Privacy = lazy(() => import('./pages/Legal').then((m) => ({ default: m.Pri
 const Terms = lazy(() => import('./pages/Legal').then((m) => ({ default: m.TermsPage })));
 
 /* Minimum-display gate for the full-screen quote loader: once shown it
-   stays for at least 4 seconds, and until loading actually finishes.
+   stays for at least 3 seconds, and until loading actually finishes.
    Data fetching underneath is never delayed — only the visual. */
-const MIN_LOADING_MS = 4000;
+const MIN_LOADING_MS = 3000;
 const LoadingGateContext = createContext(null);
 
 function LoadingGateProvider({ children }) {
