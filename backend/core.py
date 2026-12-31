@@ -488,17 +488,76 @@ def _clean_exam_date(value):
 
 
 
+_PAGE_MARKER = re.compile(
+    r"\[\s*page\s*\d+\s*(?:of|/)\s*\d+\s*\]|\bpage\s*\d+\s*(?:of|/)\s*\d+\b",
+    re.IGNORECASE,
+)
+_FURNITURE_LINE = re.compile(
+    r"(registration\s*(?:number|no\.?)\s*[:\-]?\s*\d+.*\bip\s*address\b|"
+    r"\bip\s*address\s*[:\-]?\s*\d{1,3}(?:\.\d{1,3}){3}\b|"
+    r"\bdate\s*and\s*time\s*[:\-]?\s*\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\b.*\d{1,2}[:.]\d{2}|"
+    r"\b(?:downloaded|generated|printed)\s*(?:on|at)\b.*\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})",
+    re.IGNORECASE,
+)
+_FURNITURE_WORDS = re.compile(
+    r"\b(?:page|ip\s*address|registration|download(?:ed)?|generated|printed|date\s*and\s*time)\b",
+    re.IGNORECASE,
+)
+
+
+def strip_document_furniture(text):
+    """Remove repeated page headers/footers before any parsing.
+
+    Scanned multi-page cards repeat a download header on every page
+    ("Registration Number ... IP Address ... Date and Time ...
+    [Page N of M]"). Left in, each repetition looks like a dated
+    table row and a single exam becomes a fake date sheet. Strip
+    those lines, page markers, and exact repeated furniture lines;
+    keep the first copy of any other repeated line.
+    """
+    if not text:
+        return text or ""
+    lines = [re.sub(r"\s+", " ", line).strip() for line in text.splitlines()]
+    counts = {}
+    for line in lines:
+        key = _PAGE_MARKER.sub("", line).strip().lower()
+        if key:
+            counts[key] = counts.get(key, 0) + 1
+    out, kept = [], set()
+    for line in lines:
+        if not line or _FURNITURE_LINE.search(line):
+            continue
+        key = _PAGE_MARKER.sub("", line).strip().lower()
+        if counts.get(key, 0) >= 2 and _FURNITURE_WORDS.search(line):
+            continue
+        if key in kept and counts.get(key, 0) >= 2:
+            continue
+        kept.add(key)
+        line = _PAGE_MARKER.sub(" ", line)
+        line = re.sub(r"\bregistration\s*(?:number|no\.?)\s*[:\-]?\s*\d+\b", " ", line, flags=re.IGNORECASE)
+        line = re.sub(r"\bip\s*address\s*[:\-]?\s*\d{1,3}(?:\.\d{1,3}){3}\b", " ", line, flags=re.IGNORECASE)
+        line = re.sub(r"\s+", " ", line).strip(" -|:,")
+        if line:
+            out.append(line)
+    return "\n".join(out)
+
+
 _SUBJECT_STOPWORDS = {
     "and", "the", "date", "time", "post", "code", "roll", "number", "no",
     "exam", "examination", "candidate", "name", "dob", "birth",
     "advertisement", "advt", "dated", "issued", "application",
     "registration", "centre", "center", "reporting", "gate", "closing",
     "subject", "subjects", "day", "shift", "morning", "evening",
+    "page", "pm", "am", "ip", "address", "download", "downloaded",
+    "generated", "printed",
 }
 _SUBJECT_REJECT_PHRASES = re.compile(
     r"\b(?:post\s*code|advertisement|advt\.?|date\s*of\s*birth|d\.?o\.?b\.?|"
     r"roll\s*(?:no|number)|registration|application|reporting\s*time|"
-    r"gate\s*closing|date\s*and\s*time)\b",
+    r"gate\s*closing|date\s*and\s*time|ip\s*address|page\s*\d+)\b"
+    r"|\[\s*page\b|\d{1,3}(?:\.\d{1,3}){3}"
+    r"|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}"
+    r"|\d{1,2}[:.]\d{2}(?:\s*[AP]M)?\b|\b[AP]M\b",
     re.IGNORECASE,
 )
 _BOARD_EVIDENCE = re.compile(
@@ -524,7 +583,8 @@ def _is_plausible_subject(subject):
     if not subject or not isinstance(subject, str):
         return False
     text = re.sub(r"\s+", " ", subject).strip(" -–—|:,")
-    if len(re.sub(r"[^A-Za-z]", "", text)) < 3:
+    alpha = len(re.sub(r"[^A-Za-z]", "", text))
+    if alpha < 3:
         return False
     if _SUBJECT_REJECT_PHRASES.search(text):
         return False
@@ -534,8 +594,8 @@ def _is_plausible_subject(subject):
     meaningful = [w for w in words if w not in _SUBJECT_STOPWORDS]
     if not meaningful or sum(len(w) for w in meaningful) < 3:
         return False
-    # Mostly digits/codes is not a subject name.
-    if len(re.findall(r"\d", text)) > len(re.sub(r"[^A-Za-z]", "", text)):
+    # Digits-heavy strings (times, page markers, codes) are not subjects.
+    if len(re.findall(r"\d", text)) > max(4, alpha // 2):
         return False
     return True
 
@@ -586,7 +646,22 @@ def validate_exam_rows(value, explicit_board=False):
     # board table (unless the card explicitly says date sheet).
     if len({row["subject"].lower() for row in rows}) < 2:
         return []
+    # Identical-date rows are a board table only with explicit
+    # date-sheet evidence and distinct plausible subjects (above).
+    # Repeated page headers share one date and one slot.
+    if len({row["date"] for row in rows}) == 1 and not explicit_board:
+        return []
     if not explicit_board:
+        # Collapse identical date+reporting+start slots: repetitions
+        # of one exam, not separate subjects.
+        slots = {}
+        for row in rows:
+            slots.setdefault(
+                (row["date"], row["reporting_time"], row["start_time"]), row
+            )
+        rows = list(slots.values())
+        if len(rows) < 2:
+            return []
         first = _date.fromisoformat(rows[0]["date"])
         last = _date.fromisoformat(rows[-1]["date"])
         if (last - first).days > 120:
@@ -619,6 +694,7 @@ def parse_board_rows_from_text(raw_text):
     Only 2+ distinct subject+date rows count, so an ordinary
     single-exam card never becomes multi-exam by accident.
     """
+    raw_text = strip_document_furniture(raw_text)
     if not raw_text:
         return []
     rows = []
@@ -674,7 +750,7 @@ def parse_board_rows_from_text(raw_text):
     explicit = _has_board_evidence(raw_text)
     validated = validate_exam_rows(rows, explicit_board=explicit)
     # Deterministic fallback only with board evidence, or a
-    # clear table of 3+ plausible subject rows. Generic dates
+    # clear table of 3+ plausible DISTINCT subject+date rows. Generic dates
     # on a single-exam card must never invent a board card.
     if not explicit and len(validated) < 3:
         return []
@@ -689,6 +765,7 @@ def repair_board_rows(data, raw_text):
     row gaps, and a row time that is exactly 12 hours behind the
     shared afternoon time gets its dropped PM restored.
     """
+    raw_text = strip_document_furniture(raw_text)
     rows = validate_exam_rows(
         data.get("exams") or [], explicit_board=_has_board_evidence(raw_text)
     )
@@ -1003,6 +1080,7 @@ class ExamExtractor:
         Groq when cloud mode + key (fallback: local Ollama qwen2.5:3b).
         Output always passes the same Phase 1 validator either way.
         """
+        raw_text = strip_document_furniture(raw_text)
         system_prompt = """
 You are a high-precision data extractor for ANY Indian examination admit card.
 
@@ -1055,6 +1133,7 @@ Example: "You shall not be permitted after gate closing", "You must reach the ce
 Remove: legal text, page details, eligibility text, generic warnings, word "Candidates". "The Admit Card is provisional, subject to satisfying the eligibility conditions as given in the Prospectus/Information Bulletin","Candidates are advised to verify the location of the test venue, a day in advance so that they do not face any problem on the day of the test"
 
 9. exams (BOARD DATE-SHEET CARDS ONLY): CBSE/ICSE/state-board admit cards often list a TABLE of many subject exams on one card, sharing one centre and reporting time. If the card contains a date-sheet table with 2 or more subject rows, return "exams" as a list with one object per row:
+   Ignore repeated page headers/footers, [Page N of M] markers, registration-number/IP-address lines and download timestamps; they are never exam rows or subjects.
 {"subject": "English Core", "date": "2027-02-15", "start_time": "10:30", "reporting_time": "09:30"}
 - subject: subject name only (include subject code only if printed with the name).
 - date: that row's date as YYYY-MM-DD.
@@ -1087,6 +1166,7 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
 
     @staticmethod
     def _finalize_parsed(data, raw_text=""):
+        raw_text = strip_document_furniture(raw_text)
         # Exactly the 10 known keys, types validated/coerced, extra
         # keys stripped, strings/lists capped (see validator above).
         data = validate_extracted_data(data)
@@ -1205,7 +1285,7 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
         Returns a fully structured dict ready for JSON/DB.
         """
         # 1. Extract raw text
-        raw_text = self.extract_text(file_path)
+        raw_text = strip_document_furniture(self.extract_text(file_path))
         
         # 2. Parse to JSON
         parsed_data = self.parse_to_json(raw_text)
