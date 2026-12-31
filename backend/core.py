@@ -352,18 +352,21 @@ def _source_time_24h(raw_text, label_patterns):
 _TIME_WITH_MERIDIEM = r"(\d{1,2})[:.](\d{2})\s*([AP]M)"
 _SOURCE_TIME_PATTERNS = {
     "reporting_time": [
+        r"reporting\s*(?:/\s*)?(?:entry\s*)?time(?:\s*at\s*cent(?:re|er))?[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+        r"entry\s*time\s*at\s*cent(?:re|er)[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
         r"reporting\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
         r"gate\s*entry\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
         r"(?:must\s+)?report\b[^.\n]{0,60}?\bby\s+" + _TIME_WITH_MERIDIEM,
         r"reach\s+the\s+(?:exam\s+)?cent(?:re|er)\s+by\s+" + _TIME_WITH_MERIDIEM,
     ],
     "exam_start_time": [
+        r"time\s*of\s*test[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
         r"exam(?:ination)?\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
         r"(?:exam(?:ination)?|test)\s+(?:will\s+)?start(?:s)?\s+at\s+" + _TIME_WITH_MERIDIEM,
         r"shift\s*time[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
     ],
     "gate_closing": [
-        r"gate\s*clos(?:e|es|ing|ure)(?:\s*time)?[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
+        r"gate\s*clos(?:e|es|ing|ure)(?:\s*time)?(?:\s*of\s*cent(?:re|er))?[^0-9]{0,30}?" + _TIME_WITH_MERIDIEM,
         r"entry\s+gate\s+will\s+close\s+at\s+" + _TIME_WITH_MERIDIEM,
         r"gate\s+will\s+close\s+at\s+" + _TIME_WITH_MERIDIEM,
     ],
@@ -489,7 +492,8 @@ def _clean_exam_date(value):
 
 
 _PAGE_MARKER = re.compile(
-    r"\[\s*page\s*\d+\s*(?:of|/)\s*\d+\s*\]|\bpage\s*\d+\s*(?:of|/)\s*\d+\b",
+    r"\[\s*page\s*\d+\s*(?:of|/)\s*\d+\s*\]|\bpage\s*\d+\s*(?:of|/)\s*\d+\b"
+    r"|-{2,}\s*page\s*\d+\s*-{2,}",
     re.IGNORECASE,
 )
 _FURNITURE_LINE = re.compile(
@@ -503,6 +507,45 @@ _FURNITURE_WORDS = re.compile(
     r"\b(?:page|ip\s*address|registration|download(?:ed)?|generated|printed|date\s*and\s*time)\b",
     re.IGNORECASE,
 )
+# A line carrying real exam content must never be dropped wholesale just
+# because a page footer landed on the same OCR line (OCR sometimes
+# returns a whole page with few/no line breaks). Such lines only lose
+# the furniture substrings.
+_SUBSTANTIVE_WORDS = re.compile(
+    r"\b(?:examination|exam|test|course|subject|venue|reporting|"
+    r"gate\s*closing|cent(?:re|er)|admit\s*card|hall\s*ticket|"
+    r"date\s*sheet|shift)\b",
+    re.IGNORECASE,
+)
+_FURNITURE_SUBSTRINGS = [
+    _PAGE_MARKER,
+    re.compile(
+        r"\bregistration\s*(?:number|no\.?)\s*[:\-]?\s*\d+\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bip\s*address\s*[:\-]?\s*\d{1,3}(?:\.\d{1,3}){3}\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\bdate\s*and\s*time\s*[:\-]?\s*"
+        r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s+"
+        r"\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[AP]M)?\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:downloaded|generated|printed)\s*(?:on|at)\b\s*[:\-]?\s*"
+        r"\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}"
+        r"(?:\s+\d{1,2}[:.]\d{2}(?::\d{2})?\s*(?:[AP]M)?)?\b",
+        re.IGNORECASE,
+    ),
+]
+
+
+def _strip_furniture_substrings(line):
+    for pattern in _FURNITURE_SUBSTRINGS:
+        line = pattern.sub(" ", line)
+    return re.sub(r"\s+", " ", line).strip(" -|:,")
 
 
 def strip_document_furniture(text):
@@ -514,6 +557,11 @@ def strip_document_furniture(text):
     table row and a single exam becomes a fake date sheet. Strip
     those lines, page markers, and exact repeated furniture lines;
     keep the first copy of any other repeated line.
+
+    A long line, or one carrying exam keywords, is never dropped
+    whole: OCR can collapse a page into few lines with the footer
+    glued onto real content, and dropping it would blank the whole
+    extraction. Those lines only lose the furniture substrings.
     """
     if not text:
         return text or ""
@@ -525,18 +573,19 @@ def strip_document_furniture(text):
             counts[key] = counts.get(key, 0) + 1
     out, kept = [], set()
     for line in lines:
-        if not line or _FURNITURE_LINE.search(line):
+        if not line:
+            continue
+        substantive = len(line) > 160 or bool(_SUBSTANTIVE_WORDS.search(line))
+        if _FURNITURE_LINE.search(line) and not substantive:
             continue
         key = _PAGE_MARKER.sub("", line).strip().lower()
-        if counts.get(key, 0) >= 2 and _FURNITURE_WORDS.search(line):
+        if counts.get(key, 0) >= 2 and _FURNITURE_WORDS.search(line) \
+                and not substantive:
             continue
         if key in kept and counts.get(key, 0) >= 2:
             continue
         kept.add(key)
-        line = _PAGE_MARKER.sub(" ", line)
-        line = re.sub(r"\bregistration\s*(?:number|no\.?)\s*[:\-]?\s*\d+\b", " ", line, flags=re.IGNORECASE)
-        line = re.sub(r"\bip\s*address\s*[:\-]?\s*\d{1,3}(?:\.\d{1,3}){3}\b", " ", line, flags=re.IGNORECASE)
-        line = re.sub(r"\s+", " ", line).strip(" -|:,")
+        line = _strip_furniture_substrings(line)
         if line:
             out.append(line)
     return "\n".join(out)
@@ -788,6 +837,206 @@ def repair_board_rows(data, raw_text):
     return data
 
 
+# ---------- DETERMINISTIC SINGLE-EXAM FALLBACK ----------
+# Tabular NTA/SWAYAM-style cards print one row under a header row
+# (Course | Date of Examination | Time of Test | Reporting / Entry
+# Time at Centre | Gate Closing Time of Centre | Venue of the Test),
+# so label and value are NOT adjacent in OCR text. When the LLM
+# fails or returns blank, recover the logistics directly from that
+# row instead of presenting an empty review form. Only fills fields
+# the LLM left empty; never invents a board date sheet.
+_TIME_TOKEN = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*([AP]M)\b", re.IGNORECASE)
+_DATE_TOKEN = re.compile(r"\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b")
+_EXCLUDED_DATE_CONTEXT = re.compile(
+    r"\b(?:date\s*of\s*birth|d\.?o\.?b\.?|issue\s*date|issued|"
+    r"advertisement|advt\.?|notification|registration\s*date|"
+    r"application\s*date|date\s*and\s*time|downloaded|generated|printed)\b",
+    re.IGNORECASE,
+)
+
+
+def _token_time(match):
+    return normalize_time_24h(
+        f"{match.group(1)}:{match.group(2)} {match.group(3)}"
+    )
+
+
+def parse_single_exam_from_text(raw_text):
+    """Recover single-exam logistics from card text, or {}.
+
+    Handles labelled layout ("Date of Examination: 17.06.2026",
+    "Time of Test: 03.00 PM to 06.00 PM") and the tabular NTA row
+    (headers first, then course/mode/date/shift/time-range/
+    reporting/gate/venue values in order). Past exam dates are
+    kept as printed; nothing here rejects them.
+    """
+    text = strip_document_furniture(raw_text)
+    if not text:
+        return {}
+    flat = re.sub(r"\s+", " ", text)
+    found = {}
+
+    # Course/title: "(code) - Android Mobile Application Development"
+    # in the table row, else a labelled course/subject/post line.
+    match = re.search(
+        r"\(\s*[A-Za-z]{2,}\d[\w]*\s*\)\s*[-\u2013]\s*(.+?)"
+        r"(?=\s+(?:CBT|OMR)\b|\s+\d{1,2}[-/.]\d{1,2}[-/.]\d{4}\b|$)",
+        flat,
+    )
+    if not match:
+        match = re.search(
+            r"\b(?:course(?:\s*code\s*&\s*name|\s*name)?|subject|"
+            r"post\s*applied\s*for|exam(?:ination)?\s*name|test\s*name)"
+            r"\s*[:\-]\s*(.+?)"
+            r"(?=\s+(?:mode|date|shift|time|reporting|gate|venue|cent(?:re|er))\b"
+            r"|\s+\d{1,2}[-/.]\d{1,2}[-/.]\d{4}\b|$)",
+            flat, re.IGNORECASE,
+        )
+    if match:
+        title = re.sub(r"\s+", " ", match.group(1)).strip(" -|:,")
+        # A header-only capture ("& Name Mode of Exam ...") is not a title.
+        if len(title) >= 4 and not re.search(
+            r"\b(?:mode\s*of\s*exam|date\s*of\s*examination)\b",
+            title, re.IGNORECASE,
+        ):
+            found["exam_title"] = title[:200]
+
+    # Exam date: labelled first, else the first date after the
+    # "Date of Examination/Test" header that is not a DOB/issue/
+    # download date. The tabular value row follows the header row.
+    date_value = None
+    labelled = re.search(
+        r"\b(?:date\s*of\s*(?:examination|test|exam)|exam(?:ination)?\s*date)"
+        r"\b[^0-9]{0,40}?(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b",
+        flat, re.IGNORECASE,
+    )
+    if labelled:
+        date_value = _clean_exam_date(
+            f"{labelled.group(3)}-{int(labelled.group(2)):02d}-{int(labelled.group(1)):02d}"
+        )
+    if not date_value:
+        header = re.search(
+            r"\bdate\s*of\s*(?:examination|test|exam)\b", flat, re.IGNORECASE
+        )
+        search_from = header.end() if header else 0
+        for cand in _DATE_TOKEN.finditer(flat, search_from):
+            context = flat[max(0, cand.start() - 40):cand.start()]
+            if _EXCLUDED_DATE_CONTEXT.search(context):
+                continue
+            date_value = _clean_exam_date(
+                f"{cand.group(3)}-{int(cand.group(2)):02d}-{int(cand.group(1)):02d}"
+            )
+            if date_value:
+                break
+    if date_value:
+        found["exam_date"] = date_value
+
+    # Times: a range is start/end. In the tabular row the next two
+    # times after the range are reporting then gate closing (the
+    # header order); labelled times anywhere win over that sequence.
+    range_match = re.search(
+        r"\b(\d{1,2})[:.](\d{2})\s*([AP]M)\s*(?:to|[-\u2013])\s*"
+        r"(\d{1,2})[:.](\d{2})\s*([AP]M)\b",
+        flat, re.IGNORECASE,
+    )
+    following = []
+    if range_match:
+        start = normalize_time_24h(
+            f"{range_match.group(1)}:{range_match.group(2)} {range_match.group(3)}"
+        )
+        end = normalize_time_24h(
+            f"{range_match.group(4)}:{range_match.group(5)} {range_match.group(6)}"
+        )
+        if start:
+            found["exam_start_time"] = start
+        if end:
+            found["exam_end_time"] = end
+        following = [
+            _token_time(m)
+            for m in _TIME_TOKEN.finditer(flat, range_match.end())
+        ]
+        following = [t for t in following if t]
+    reporting = _source_time_24h(flat, _SOURCE_TIME_PATTERNS["reporting_time"])
+    gate = _source_time_24h(flat, _SOURCE_TIME_PATTERNS["gate_closing"])
+    if not reporting and following and re.search(
+        r"\breporting\b", flat, re.IGNORECASE
+    ):
+        reporting = following[0]
+    if not gate and len(following) >= 2 and re.search(
+        r"\bgate\s*closing\b", flat, re.IGNORECASE
+    ):
+        gate = following[1]
+    if reporting:
+        found["reporting_time"] = reporting
+    if gate:
+        found["gate_details"] = f"Gate closes at {gate}"
+    if "exam_start_time" not in found:
+        start = _source_time_24h(flat, _SOURCE_TIME_PATTERNS["exam_start_time"])
+        if start:
+            found["exam_start_time"] = start
+
+    # Venue: "(CENTRECODE) - NAME ADDRESS ... PIN" in the table row,
+    # else a labelled venue/centre value, else the address-like text
+    # after the gate time up to its PIN code.
+    venue = None
+    match = re.search(
+        r"\(\s*[A-Z]{2}\d{3,}\s*\)\s*[-\u2013]\s*(.+?)"
+        r"(?=\s+(?:admit\s*card\s*issue|director|registration)\b|$)",
+        flat,
+    )
+    if match:
+        venue = match.group(1)
+    if not venue:
+        match = re.search(
+            r"\b(?:venue(?:\s*of\s*the\s*test)?|exam(?:ination)?\s*cent(?:re|er)|"
+            r"test\s*cent(?:re|er))\s*[:\-]\s*(.+?)"
+            r"(?=\s+(?:admit\s*card\s*issue|director|registration|"
+            r"reporting|gate\s*closing)\b|$)",
+            flat, re.IGNORECASE,
+        )
+        if match and len(match.group(1).strip()) >= 10:
+            venue = match.group(1)
+    if venue:
+        venue = re.sub(r"\s+", " ", venue).strip(" -|:,;")
+        venue = re.sub(r";\s*-\s*(\d{6})\b", r"-\1", venue)
+        pin = re.search(r"\b\d{6}\b", venue)
+        if pin:
+            venue = venue[:pin.end()]
+        # Drop a trailing header fragment if OCR glued rows together.
+        venue = re.split(
+            r"\s+(?:course\s*code|date\s*of\s*examination)\b",
+            venue, flags=re.IGNORECASE,
+        )[0].strip(" -|:,;")
+        if len(venue) >= 10:
+            found["center"] = venue[:500]
+    return found
+
+
+def _is_essentially_blank(data):
+    """True when a review form would show (almost) nothing.
+
+    Board cards with real rows are never blank. A single exam needs
+    at least two of title/date/start/centre to be worth reviewing;
+    below that the honest answer is a clear read error, not an
+    empty form presented as a successful extraction.
+    """
+    if not isinstance(data, dict):
+        return True
+    if data.get("exams"):
+        return False
+    filled = sum(
+        1 for key in ("exam_title", "exam_date", "exam_start_time", "center")
+        if data.get(key)
+    )
+    return filled < 2
+
+
+EXTRACTION_BLANK_MESSAGE = (
+    "We couldn't read the exam details from this document. "
+    "Try a clearer photo or PDF, or enter the details manually."
+)
+
+
 def validate_extracted_data(data):
     """Return a dict with exactly the 10 known keys, validated/coerced."""
     if not isinstance(data, dict):
@@ -933,11 +1182,22 @@ class ExamExtractor:
         finally:
             doc.close()
         combined = "\n".join(page_texts).strip()
-        # Require real words, not just page numbers/watermarks.
-        letters = sum(ch.isalpha() for ch in combined)
-        if len(combined) >= PDF_TEXT_LAYER_MIN_CHARS and letters >= 100:
-            logger.info("PDF text layer used (%d characters); OCR skipped.", len(combined))
-            return combined
+        # Judge the text layer AFTER stripping page furniture: some
+        # scanned cards carry a text layer that is only the repeated
+        # download header/footer on every page (the card itself is an
+        # image). Trusting that skips OCR and extraction sees nothing
+        # but page markers, so it must fall through to OCR instead.
+        stripped = strip_document_furniture(combined)
+        letters = sum(ch.isalpha() for ch in stripped)
+        if len(stripped) >= PDF_TEXT_LAYER_MIN_CHARS and letters >= 100 \
+                and _DATE_TOKEN.search(stripped):
+            logger.info("PDF text layer used (%d characters); OCR skipped.", len(stripped))
+            return stripped
+        if combined:
+            logger.info(
+                "PDF text layer too thin after furniture strip "
+                "(%d chars); falling through to OCR.", len(stripped),
+            )
         return ""
 
     # ---------- OCR.SPACE (CLOUD OCR) ----------
@@ -1152,17 +1412,47 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
             {'role': 'system', 'content': system_prompt},
             {'role': 'user', 'content': f"Extract from this OCR text:\n{raw_text}"},
         ]
+        if len(re.sub(r"[^A-Za-z]", "", raw_text)) < 20:
+            # Nothing readable reached the parser (e.g. a scan whose
+            # only text was page furniture). Say so plainly instead
+            # of returning an empty dict that renders as a blank
+            # review form. main.py surfaces ValueError messages.
+            raise ValueError(EXTRACTION_BLANK_MESSAGE)
         if _use_cloud_llm():
-            try:
-                return self._finalize_parsed(self._parse_with_groq(messages), raw_text)
-            except Exception as e:
-                logger.warning("Groq failed (%s); falling back to Ollama.", e)
+            # One retry: a transient Groq failure or an empty-JSON
+            # reply must not blank the whole extraction. The
+            # deterministic fallback in _finalize_parsed may already
+            # rescue a blank reply, in which case no retry is spent.
+            for attempt in (1, 2):
+                try:
+                    result = self._finalize_parsed(
+                        self._parse_with_groq(messages), raw_text
+                    )
+                except Exception as e:
+                    logger.warning(
+                        "Groq attempt %d failed (%s).", attempt, e
+                    )
+                    continue
+                if not _is_essentially_blank(result):
+                    return result
+                logger.warning(
+                    "Groq attempt %d returned essentially blank fields.",
+                    attempt,
+                )
+            logger.warning("Groq blank/failed twice; trying Ollama/fallback.")
         try:
-            return self._finalize_parsed(self._parse_with_ollama(messages), raw_text)
+            result = self._finalize_parsed(
+                self._parse_with_ollama(messages), raw_text
+            )
         except Exception as e:
             logger.error(f"LLM parsing failed: {e}")
-            # Return a safe fallback dict if every engine crashes
-            return validate_extracted_data({})
+            # Deterministic recovery from the card text itself; if
+            # even that finds nothing, the blank check below raises
+            # a clear error instead of a blank success.
+            result = self._finalize_parsed({}, raw_text)
+        if _is_essentially_blank(result):
+            raise ValueError(EXTRACTION_BLANK_MESSAGE)
+        return result
 
     @staticmethod
     def _finalize_parsed(data, raw_text=""):
@@ -1170,6 +1460,43 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
         # Exactly the 10 known keys, types validated/coerced, extra
         # keys stripped, strings/lists capped (see validator above).
         data = validate_extracted_data(data)
+        # Normalise a DD.MM.YYYY-style exam date to ISO storage; an
+        # unparseable value is kept rather than blanked.
+        cleaned_date = _clean_exam_date(data.get("exam_date"))
+        if cleaned_date:
+            data["exam_date"] = cleaned_date
+        # Deterministic single-exam recovery for any logistics the
+        # LLM left empty (or when it failed outright): tabular
+        # NTA/SWAYAM rows parse reliably without the model. Only
+        # missing fields are filled, so a good LLM result is
+        # untouched. Skipped for board cards, whose flat fields the
+        # LLM/board parser already own.
+        if not data.get("exams"):
+            fallback = parse_single_exam_from_text(raw_text)
+            filled = []
+            for key in ("exam_title", "exam_date", "exam_start_time",
+                        "reporting_time", "center", "gate_details"):
+                if not data.get(key) and fallback.get(key):
+                    data[key] = fallback[key]
+                    filled.append(key)
+            if filled:
+                logger.info(
+                    "Deterministic fallback filled: %s", ", ".join(filled)
+                )
+                if data.get("required_documents") is None:
+                    data["required_documents"] = []
+                if data.get("ocr_confidence") is None:
+                    data["ocr_confidence"] = 0.85
+                # No end-time field in the schema; surface it with
+                # the gate note when the fallback supplied the times.
+                end_time = fallback.get("exam_end_time")
+                if end_time and "exam_start_time" in filled:
+                    gate = data.get("gate_details")
+                    note = f"exam ends at {end_time}"
+                    data["gate_details"] = (
+                        f"{gate}; {note}" if gate and note not in gate
+                        else (gate or f"Exam ends at {end_time}")
+                    )
         # The card's own labelled AM/PM times beat the LLM: repairs a
         # dropped PM before anything is stored or planned from.
         data = repair_times_from_source(data, raw_text)
@@ -1286,6 +1613,18 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
         """
         # 1. Extract raw text
         raw_text = strip_document_furniture(self.extract_text(file_path))
+        if len(re.sub(r"[^A-Za-z]", "", raw_text)) < 20 and _use_cloud_ocr():
+            # One OCR retry: a transient empty cloud read should not
+            # become a blank exam. Keep whichever read has more text.
+            logger.warning("OCR returned almost no text; retrying once.")
+            try:
+                retry_text = strip_document_furniture(
+                    self.extract_text(file_path)
+                )
+                if len(retry_text) > len(raw_text):
+                    raw_text = retry_text
+            except Exception as e:
+                logger.warning("OCR retry failed (%s).", e)
         
         # 2. Parse to JSON
         parsed_data = self.parse_to_json(raw_text)
@@ -1308,6 +1647,12 @@ OUTPUT FORMAT: ONLY valid JSON. No extra text. Use null for missing fields.
             if reporting_match:
                 final_data['reporting_time'] = normalize_time_24h(reporting_match.group(1))
         
+        # 3b. Never present an essentially blank extraction as a
+        # successful review form; main.py turns this ValueError
+        # into the user-facing error state.
+        if _is_essentially_blank(final_data):
+            raise ValueError(EXTRACTION_BLANK_MESSAGE)
+
         # 4. Never persist the full OCR text (personal admit-card
         # contents); keep only its length and hash for debugging.
         final_data['raw_ocr_text_length'] = len(raw_text)
